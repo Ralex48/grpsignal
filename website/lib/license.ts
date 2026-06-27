@@ -20,7 +20,6 @@ export type LicenseLimits = {
   exports: boolean;
   ai_review: boolean;
   local_ai_connection: boolean;
-  signal_bot: boolean;
   max_devices: number;
   max_sources: number;
   max_matches: number;
@@ -57,7 +56,6 @@ export const accessPaths: Record<
       exports: true,
       ai_review: false,
       local_ai_connection: true,
-      signal_bot: true,
       max_devices: DEFAULT_MAX_DEVICES,
       max_sources: 1,
       max_matches: 5000,
@@ -81,7 +79,6 @@ export const accessPaths: Record<
       exports: true,
       ai_review: false,
       local_ai_connection: true,
-      signal_bot: true,
       max_devices: DEFAULT_MAX_DEVICES,
       max_sources: 8,
       max_matches: 50000,
@@ -105,7 +102,6 @@ export const accessPaths: Record<
       exports: true,
       ai_review: false,
       local_ai_connection: true,
-      signal_bot: true,
       max_devices: DEFAULT_MAX_DEVICES,
       max_sources: 8,
       max_matches: 50000,
@@ -129,7 +125,6 @@ export const accessPaths: Record<
       exports: true,
       ai_review: false,
       local_ai_connection: true,
-      signal_bot: true,
       max_devices: DEFAULT_MAX_DEVICES,
       max_sources: 8,
       max_matches: 50000,
@@ -167,7 +162,6 @@ export function limitsForState(accessPath: AccessPath, state: LicenseState): Lic
       ...accessPaths.free.limits,
       telegram_monitoring: false,
       local_ai_connection: false,
-      signal_bot: false,
     };
   }
   return accessPaths.free.limits;

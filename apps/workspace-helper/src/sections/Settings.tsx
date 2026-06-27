@@ -78,9 +78,9 @@ export default function Settings() {
     firstTelegramGroup?.url ?? "https://web.telegram.org/k/#@yourgroup";
   const exampleBrowser = firstTelegramGroup?.browser ?? firstTelegramSlot?.browser ?? "chrome";
 
-  const healthCurl = `curl -s http://127.0.0.1:${port}/local/v1/health -H "X-GroupSignal-Token: ${token}"`;
+  const healthCurl = `curl -s http://127.0.0.1:${port}/local/v1/health -H "X-GrpSignal-Token: ${token}"`;
   const heartbeatCurl = `curl -s -X POST http://127.0.0.1:${port}/local/v1/window-heartbeat \\
-  -H "X-GroupSignal-Token: ${token}" -H "Content-Type: application/json" \\
+  -H "X-GrpSignal-Token: ${token}" -H "Content-Type: application/json" \\
   -d '{"slot":1,"source":"telegram","groupUrl":"${exampleUrl}","browser":"${exampleBrowser}","status":"alive"}'`;
 
   async function copy(text: string, label: string) {
@@ -307,12 +307,10 @@ export default function Settings() {
           {telegramInstances.length ? (
             <div className="extension-list">
               {telegramInstances.map((instance) => {
-                const signalConnected = instance.signalBot?.connected || instance.telegramConnection?.connected;
                 const notificationEnabled = boolSetting(
                   instance.deliverySettings?.browserNotificationsEnabled,
                   instance.deliverySettings?.browser_notifications_enabled,
                 );
-                const relayEnabled = boolSetting(instance.relay?.enabled, undefined, true);
                 return (
                   <section className="extension-card" key={instance.instanceId}>
                     <div className="extension-card-head">
@@ -329,50 +327,6 @@ export default function Settings() {
                     </div>
 
                     <div className="extension-control-grid">
-                      <div className="extension-control">
-                        <div>
-                          <strong>Signal Bot</strong>
-                          <span>
-                            {signalConnected
-                              ? `Connected${instance.signalBot?.label ? ` as ${instance.signalBot.label}` : ""}`
-                              : "Not connected"}
-                          </span>
-                        </div>
-                        <div className="extension-actions">
-                          <button
-                            className="btn btn-signal btn-sm"
-                            onClick={() => void sendInstanceCommand(instance, "signal_bot_connect")}
-                          >
-                            Connect
-                          </button>
-                          <button
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => void sendInstanceCommand(instance, "signal_bot_refresh")}
-                          >
-                            Refresh
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="extension-control">
-                        <div>
-                          <strong>Telegram alerts</strong>
-                          <span>{relayEnabled ? "On" : "Off"}</span>
-                        </div>
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          onClick={() =>
-                            void sendInstanceCommand(
-                              instance,
-                              "set_relay_enabled",
-                              relayEnabled ? "false" : "true",
-                            )
-                          }
-                        >
-                          Turn {relayEnabled ? "off" : "on"}
-                        </button>
-                      </div>
-
                       <div className="extension-control">
                         <div>
                           <strong>Browser notifications</strong>

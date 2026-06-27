@@ -144,8 +144,8 @@ const en = {
         p: "A new message lands in the feed and grpsignal catches it on your keywords the instant it appears — no scrolling, no refreshing, no luck involved.",
       },
       {
-        h: "The full post hits your Telegram",
-        p: "The grpsignal bot delivers the entire message with one-tap links to the post and the poster. You answer while it’s still warm.",
+        h: "Helper keeps the full context",
+        p: "The extension captures the matching Telegram message, and Workspace Helper keeps the post link, poster link, and local report ready so you can answer while it is still current.",
       },
     ],
     replyFirst: "You reply first.",
@@ -852,8 +852,8 @@ export const translations: Record<Locale, Dict> = {
           p: "Новое сообщение попадает в ленту, и grpsignal ловит его по вашим ключевым словам сразу после появления — без прокрутки и обновлений.",
         },
         {
-          h: "Полный пост приходит в Telegram",
-          p: "grpsignal bot присылает полное сообщение со ссылками на пост и автора. Вы отвечаете, пока возможность еще актуальна.",
+          h: "Helper сохраняет полный контекст",
+          p: "Расширение фиксирует совпавшее сообщение Telegram, а Workspace Helper сохраняет ссылку на пост, автора и локальный отчет, чтобы вы могли ответить вовремя.",
         },
       ],
       replyFirst: "Ваш ответ первый",
@@ -1480,8 +1480,8 @@ export const translations: Record<Locale, Dict> = {
           p: "Un mensaje nuevo entra en el feed y grpsignal lo captura por tus palabras clave en cuanto aparece, sin desplazarte ni refrescar.",
         },
         {
-          h: "El post completo llega a Telegram",
-          p: "grpsignal bot entrega el mensaje entero con enlaces al post y al autor. Respondes mientras todavía está caliente.",
+          h: "Helper conserva el contexto completo",
+          p: "La extensión captura el mensaje de Telegram que coincide, y Workspace Helper guarda el enlace al post, el autor y el reporte local para responder a tiempo.",
         },
       ],
       replyFirst: "Respondes primero.",
@@ -2109,8 +2109,8 @@ export const translations: Record<Locale, Dict> = {
           p: "تصل رسالة جديدة إلى الخلاصة فيلتقطها grpsignal بكلماتك المفتاحية فور ظهورها، بلا تمرير أو تحديث.",
         },
         {
-          h: "المنشور الكامل يصل إلى Telegram",
-          p: "يرسل grpsignal bot الرسالة كاملة مع روابط إلى المنشور والكاتب. ترد قبل أن تفوت الفرصة.",
+          h: "يحفظ Helper السياق الكامل",
+          p: "تلتقط الإضافة رسالة Telegram المطابقة، ويحفظ Workspace Helper رابط المنشور والكاتب والتقرير المحلي حتى ترد في الوقت المناسب.",
         },
       ],
       replyFirst: "ترد أولا.",

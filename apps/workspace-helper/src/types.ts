@@ -491,7 +491,6 @@ export interface SourceDetail {
   priceMin?: string;
   priceMax?: string;
   lookbackMs?: number | null;
-  signalBot?: { connected?: boolean; label?: string | null } | null;
   metrics: {
     matchCount?: number;
     rawMessageCount?: number;
@@ -593,7 +592,6 @@ export interface ExtensionInstance {
   browserLabel: string | null;
   browserUserAgent: string | null;
   lastSeenAtMs: number;
-  signalBot?: { connected?: boolean; label?: string | null } | null;
   billing?: {
     active?: boolean;
     owner?: boolean;
@@ -610,8 +608,6 @@ export interface ExtensionInstance {
     browserNotificationsEnabled?: boolean;
     browser_notifications_enabled?: boolean;
   } | null;
-  relay?: { enabled?: boolean; lastError?: string | null; last_error?: string | null } | null;
-  telegramConnection?: { connected?: boolean; status?: string; telegramUsername?: string; telegram_username?: string } | null;
 }
 
 export interface SlotView {

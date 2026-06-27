@@ -166,7 +166,6 @@ function demoRuntime(config: Config): RuntimeSnapshot {
             ? {
                 keywords: ["no fee", "studio", "loft", "1br", "2br"],
                 negativeKeywords: ["agency", "broker fee", "sold"],
-                signalBot: { connected: true, label: "…9146" },
                 metrics: { matchCount: matches.length, lastMatchAt: matches[0].at },
                 recentMatches: matches.map((m, j) => ({
                   ...m,
@@ -183,7 +182,6 @@ function demoRuntime(config: Config): RuntimeSnapshot {
               ? {
                   keywords: ["marina", "jbr", "studio"],
                   negativeKeywords: [],
-                  signalBot: { connected: false },
                   metrics: { matchCount: 0 },
                   recentMatches: [],
                 }
@@ -199,11 +197,8 @@ function demoRuntime(config: Config): RuntimeSnapshot {
         browserLabel: "Chrome",
         browserUserAgent: null,
         lastSeenAtMs: now - 10_000,
-        signalBot: { connected: true, label: "…9146" },
         billing: { active: true, phase: "trial", trialDaysRemaining: 7 },
         deliverySettings: { browserNotificationsEnabled: false },
-        relay: { enabled: true },
-        telegramConnection: { connected: true, status: "connected" },
       },
     ],
     apiServer: { running: true, port: config.apiPort, error: null },
@@ -1249,15 +1244,12 @@ export function HelperProvider({ children }: { children: ReactNode }) {
       })) as RuntimeSnapshot;
       setRuntime(snapshot);
       const messages: Record<string, string> = {
-        signal_bot_connect: "Signal Bot connect queued.",
-        signal_bot_refresh: "Signal Bot refresh queued.",
         set_browser_notifications: value === "true" ? "Browser notifications turning on." : "Browser notifications turning off.",
         billing_refresh: "License refresh queued.",
         billing_checkout: "Opening grpsignal account.",
         set_owner_token: "Legacy owner-code command ignored.",
         retry_failed_delivery: "Retrying failed deliveries.",
         clear_extension_dashboard: "Extension dashboard clear queued.",
-        set_relay_enabled: value === "true" ? "Telegram alerts turning on." : "Telegram alerts turning off.",
       };
       setNotice(messages[kind] ?? "Extension command queued.");
     },

@@ -1891,7 +1891,7 @@ h3 { font-size: clamp(1.2rem, 2vw, 1.45rem); font-weight: 650; letter-spacing: -
   100% { border-color: rgba(var(--signal-rgb),0.4); box-shadow: none; }
 }
 
-/* --- phone with the grpsignal bot chat --- */
+/* --- phone-style message preview --- */
 .demo-phone-wrap { display: grid; place-items: center; position: relative; }
 .demo-phone {
   width: min(196px, 100%);

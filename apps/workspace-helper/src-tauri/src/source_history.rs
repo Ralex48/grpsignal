@@ -2474,7 +2474,7 @@ mod tests {
                     text, text_truncated, link, link_truncated,
                     raw_item_json, raw_item_json_truncated
                 ) VALUES (
-                    'legacy_1', 'facebook', 'g1', 1, 'dedupe_1', 'source_item_id',
+                    'legacy_1', 'legacy_source', 'g1', 1, 'dedupe_1', 'source_item_id',
                     ?1, ?2, 2,
                     'Legacy saved match', 0, 'https://example.test/legacy', 0,
                     '{"id":"legacy"}', 0
@@ -2502,7 +2502,7 @@ mod tests {
         assert_eq!(report.summary.all, 1);
         assert_eq!(report.rows.len(), 1);
         assert_eq!(report.rows[0].source_item_id, "legacy_1");
-        assert_eq!(report.rows[0].source_kind, "facebook");
+        assert_eq!(report.rows[0].source_kind, "legacy_source");
         assert_eq!(report.rows[0].group_id, "g1");
         assert_eq!(report.rows[0].text.as_deref(), Some("Legacy saved match"));
         assert_eq!(
@@ -2529,7 +2529,7 @@ mod tests {
         assert_eq!(
             row,
             (
-                "facebook".into(),
+                "legacy_source".into(),
                 "g1".into(),
                 "Legacy saved match".into(),
                 "https://example.test/legacy".into(),
@@ -2641,7 +2641,7 @@ mod tests {
                     matched_keyword, matched_keyword_truncated,
                     raw_item_json, raw_item_json_truncated
                 ) VALUES (
-                    'existing_1', 'facebook', 'g1', 1, 'dedupe_1', 'source_item_id',
+                    'existing_1', 'legacy_source', 'g1', 1, 'dedupe_1', 'source_item_id',
                     ?1, ?2, 3,
                     'Existing saved match', 0, 'https://example.test/existing', 0,
                     'rent', 0, '{"id":"existing"}', 0

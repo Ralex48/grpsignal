@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 
 /*
- * GroupSignal report doctor.
+ * grpsignal report doctor.
  *
- * Reads an exported GroupSignal Telegram monitor report and prints a compact verdict:
- * monitor health, audit coverage, delivery status, gaps, relay state, and
+ * Reads an exported grpsignal Telegram monitor report and prints a compact verdict:
+ * monitor health, audit coverage, delivery status, gaps, and
  * malformed-Unicode checks. It intentionally has no npm dependencies so it can
  * be run during live tests without setup.
  */
@@ -14,7 +14,7 @@ const os = require("os");
 const path = require("path");
 
 const DEFAULT_REPORT_GLOB_DIR = path.join(os.homedir(), "Downloads");
-const REPORT_PREFIX = "groupalert-report-";
+const REPORT_PREFIX = "grpsignal-report-";
 const REPORT_SUFFIX = ".json";
 const DEFAULT_GAP_WARN_MS = 60_000;
 
@@ -23,7 +23,7 @@ function usage() {
     "Usage:",
     "  node extensions/telegram-monitor/tools/report-doctor.js [report.json] [options]",
     "",
-    "When report.json is omitted, the newest ~/Downloads/groupalert-report-*.json is used.",
+    "When report.json is omitted, the newest ~/Downloads/grpsignal-report-*.json is used.",
     "",
     "Options:",
     "  --since ISO_OR_LOCAL        summarize events at/after this time",
@@ -237,7 +237,6 @@ function summarizeWindow(report, options) {
 function analyze(report, raw, reportPath, options) {
   const summary = report.summary || {};
   const audit = report.audit || {};
-  const relay = report.relay || {};
   const monitors = report.monitors || [];
   const deliveryOutbox = report.delivery_outbox || [];
   const loneSurrogates = findLoneSurrogates(report);
@@ -279,7 +278,6 @@ function analyze(report, raw, reportPath, options) {
   if (deliveryQueued > 0 || deliverySending > 0) warnings.push("delivery_not_settled");
   if (openGaps > 0) warnings.push("open_gaps");
   if (longestGapMs > options.gapWarnMs) warnings.push("long_gap");
-  if (relay.enabled && relay.last_error) warnings.push("relay_last_error_present");
   if (!raw.endsWith("\n")) warnings.push("report_missing_trailing_newline");
 
   const deliveryByStatus = countBy(deliveryOutbox, (entry) => `${entry.channel || "unknown"}:${entry.status || "unknown"}`);
@@ -331,14 +329,6 @@ function analyze(report, raw, reportPath, options) {
       delivery_sending: deliverySending,
       delivery_dropped: deliveryDropped,
     },
-    relay: {
-      enabled: Boolean(relay.enabled),
-      base_url: relay.base_url || null,
-      last_error: relay.last_error || null,
-      last_error_at: relay.last_error_at || null,
-      last_delivery_at: relay.last_delivery_at || null,
-      last_delivery_local: localTime(relay.last_delivery_at),
-    },
     monitors: monitorsCompact,
     delivery_by_status: deliveryByStatus,
     unicode: {
@@ -353,7 +343,7 @@ function analyze(report, raw, reportPath, options) {
 
 function printText(result) {
   const lines = [];
-  lines.push(`GroupSignal Report Doctor: ${result.verdict}`);
+  lines.push(`grpsignal Report Doctor: ${result.verdict}`);
   lines.push(`Report: ${result.report_path}`);
   lines.push(`Generated: ${result.generated_at || "unknown"} (${result.generated_local || "local unknown"})`);
   lines.push("");
@@ -368,10 +358,6 @@ function printText(result) {
   lines.push(`  Transport / storage: ${result.summary.transport_failures} / ${result.summary.storage_errors}`);
   lines.push(`  Longest gap: ${result.summary.longest_gap} | open gaps: ${result.summary.open_gaps}`);
   lines.push(`  Unicode lone-surrogate strings: ${result.unicode.lone_surrogate_strings}`);
-  lines.push("");
-  lines.push("Relay:");
-  lines.push(`  enabled=${result.relay.enabled} base=${result.relay.base_url || "-"} last_error=${result.relay.last_error || "-"}`);
-  lines.push(`  last_delivery=${result.relay.last_delivery_at || "-"} (${result.relay.last_delivery_local || "-"})`);
   lines.push("");
   lines.push("Monitors:");
   for (const monitor of result.monitors) {

@@ -4,7 +4,7 @@
  * Black-box smoke tests for report-doctor.js.
  *
  * These tests create tiny synthetic reports in a temp directory and execute the
- * CLI exactly as a tester would. No live extension state, relay, or downloaded
+ * CLI exactly as a tester would. No live extension state or downloaded
  * reports are touched.
  */
 
@@ -19,7 +19,7 @@ const DOCTOR = path.join(__dirname, "report-doctor.js");
 function baseReport(overrides = {}) {
   return {
     generated_at: "2026-05-24T12:05:30.517Z",
-    report_type: "groupalert_telegram_monitor_report",
+    report_type: "grpsignal_telegram_monitor_report",
     summary: {
       monitors: 1,
       statuses: { green: 1, yellow: 0, red: 0, silent: 0, wrong_chat: 0 },
@@ -35,18 +35,12 @@ function baseReport(overrides = {}) {
       monitor_transport_failures: 0,
       longest_gap_ms: 1000,
       open_gaps: 0,
-      delivery_outbox_total: 2,
-      delivery_delivered: 2,
+      delivery_outbox_total: 1,
+      delivery_delivered: 1,
       delivery_failed: 0,
       delivery_queued: 0,
       delivery_sending: 0,
       delivery_dropped: 0,
-    },
-    relay: {
-      enabled: true,
-      base_url: "http://127.0.0.1:8787",
-      last_error: null,
-      last_delivery_at: "2026-05-24T12:03:46.756Z",
     },
     monitors: [{
       group_title: "Tiny Test",
@@ -63,7 +57,6 @@ function baseReport(overrides = {}) {
     raw_messages: [],
     delivery_outbox: [
       { channel: "browser_notification", status: "delivered" },
-      { channel: "telegram_relay", status: "delivered" },
     ],
     events: [
       {
@@ -71,8 +64,8 @@ function baseReport(overrides = {}) {
         status: "delivered",
         observed_at: "2026-05-24T12:00:03.000Z",
         group_title: "Tiny Test",
-        channel: "telegram_relay",
-        status_reason: "relay_delivered",
+        channel: "browser_notification",
+        status_reason: "browser_notification",
       },
       {
         type: "match",
@@ -130,7 +123,7 @@ function assertHasFailure(result, failure) {
 }
 
 function main() {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "groupalert-report-doctor-test-"));
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "grpsignal-report-doctor-test-"));
 
   try {
     const cleanPath = writeReport(tempDir, "clean.json", baseReport());
@@ -179,20 +172,15 @@ function main() {
       },
       delivery_outbox: [
         { channel: "browser_notification", status: "delivered" },
-        { channel: "telegram_relay", status: "failed", error: "Bad Request" },
+        { channel: "browser_notification", status: "failed", error: "Bad Request" },
       ],
       raw_messages: [{ text: "bad preview \uD83D" }],
-      relay: {
-        ...baseReport().relay,
-        last_error: "Bad Request: strings must be encoded in UTF-8",
-      },
     }));
     const bad = parseJsonRun([badPath]);
     assert.equal(bad.status, 1);
     assert.equal(bad.json.verdict, "FAIL");
     assertHasFailure(bad, "delivery_failed");
     assertHasFailure(bad, "invalid_unicode");
-    assert.ok(bad.json.warnings.includes("relay_last_error_present"));
 
     const malformedPath = path.join(tempDir, "malformed.json");
     fs.writeFileSync(malformedPath, "{\"summary\":", "utf8");

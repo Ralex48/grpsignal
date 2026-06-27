@@ -571,9 +571,7 @@ fn set_candidate_review_slot_inner(
 fn source_kind_for_learning(source: Option<GroupSource>) -> AiLearningSourceKind {
     match source {
         Some(GroupSource::Telegram) => AiLearningSourceKind::Telegram,
-        Some(GroupSource::Facebook) | Some(GroupSource::Unsupported(_)) => {
-            AiLearningSourceKind::Unknown
-        }
+        Some(GroupSource::Unsupported(_)) => AiLearningSourceKind::Unknown,
         None => AiLearningSourceKind::Unknown,
     }
 }
@@ -900,7 +898,7 @@ fn memory_consumer_label(process_name: &str, command: &str) -> String {
     } else if lower.contains("claude.app") || lower.contains("/claude") || lower.contains("claude ")
     {
         "Claude".to_string()
-    } else if lower.contains("workspace-helper") || lower.contains("groupsignal workspace helper") {
+    } else if lower.contains("workspace-helper") || lower.contains("grpsignal workspace helper") {
         "Workspace Helper".to_string()
     } else if lower.contains("node") || lower.contains("next-server") || lower.contains("vite") {
         "Node/dev servers".to_string()
@@ -1261,7 +1259,7 @@ fn start_system_load_sampler(
     last_requested_ms: Arc<AtomicU64>,
 ) {
     let _ = std::thread::Builder::new()
-        .name("groupsignal-system-load".into())
+        .name("grpsignal-system-load".into())
         .spawn(move || {
             let mut system = System::new();
             system.refresh_cpu();
@@ -2454,7 +2452,7 @@ fn unique_export_path(dir: &Path, file_name: &str) -> PathBuf {
     let stem = path
         .file_stem()
         .and_then(|value| value.to_str())
-        .unwrap_or("groupsignal-report");
+        .unwrap_or("grpsignal-report");
     let ext = path
         .extension()
         .and_then(|value| value.to_str())

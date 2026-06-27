@@ -63,7 +63,6 @@ begin
         'exports', true,
         'ai_review', false,
         'local_ai_connection', true,
-        'signal_bot', true,
         'max_devices', 2,
         'max_sources', 1,
         'max_matches', 5000,

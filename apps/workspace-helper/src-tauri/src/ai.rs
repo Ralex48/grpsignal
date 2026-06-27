@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 #[cfg(not(test))]
-const KEYRING_SERVICE: &str = "GroupSignal Workspace Helper AI";
+const KEYRING_SERVICE: &str = "grpsignal Workspace Helper AI";
 pub const AI_APPLY_HISTORY_MAX: usize = 50;
 pub const AI_APPLY_POLICY_VERSION: &str = "ai-filter-profile-v1";
 const MAX_AI_TERMS: usize = 200;
@@ -1774,7 +1774,7 @@ fn call_openai_compatible(
         headers.push(("Authorization", format!("Bearer {secret}")));
     }
     if provider.kind == AiProviderKind::OpenRouter {
-        headers.push(("HTTP-Referer", "https://groupsignal.local".into()));
+        headers.push(("HTTP-Referer", "https://grpsignal.local".into()));
         headers.push(("X-OpenRouter-Title", "grpsignal Workspace Helper".into()));
     }
     post_json(&url, &headers, body).and_then(|value| parse_openai_compatible_text(&value))

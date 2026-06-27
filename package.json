@@ -2,7 +2,7 @@
   "name": "grpsignal",
   "version": "0.1.0",
   "private": true,
-  "description": "Clean grpsignal workspace for the website, Chrome extension, and Workspace Helper.",
+  "description": "Local-first Telegram group monitoring with a Chrome extension, Tauri Workspace Helper, and Supabase-backed account access.",
   "scripts": {
     "website:dev": "npm --prefix website run dev",
     "website:build": "npm --prefix website run build",

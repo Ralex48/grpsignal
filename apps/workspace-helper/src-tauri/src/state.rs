@@ -84,7 +84,6 @@ pub struct SourceDetail {
     pub price_min: String,
     pub price_max: String,
     pub lookback_ms: Option<u64>,
-    pub signal_bot: serde_json::Value,
     pub metrics: serde_json::Value,
     pub diagnostics: serde_json::Value,
     pub recent_matches: serde_json::Value,
@@ -99,11 +98,8 @@ pub struct ExtensionInstance {
     pub browser_label: Option<String>,
     pub browser_user_agent: Option<String>,
     pub last_seen_at_ms: u64,
-    pub signal_bot: serde_json::Value,
     pub billing: serde_json::Value,
     pub delivery_settings: serde_json::Value,
-    pub relay: serde_json::Value,
-    pub telegram_connection: serde_json::Value,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Debug)]
@@ -1103,11 +1099,7 @@ impl AppState {
                     return Err("Target group is required.".into());
                 };
             }
-            "signal_bot_connect"
-            | "signal_bot_refresh"
-            | "billing_refresh"
-            | "retry_failed_delivery"
-            | "clear_extension_dashboard" => {
+            "billing_refresh" | "retry_failed_delivery" | "clear_extension_dashboard" => {
                 if instance_id.is_none() {
                     return Err("Extension instance is required.".into());
                 }
@@ -1115,7 +1107,7 @@ impl AppState {
                     return Err("This command does not take a value.".into());
                 }
             }
-            "set_browser_notifications" | "set_relay_enabled" => {
+            "set_browser_notifications" => {
                 if instance_id.is_none() {
                     return Err("Extension instance is required.".into());
                 }
@@ -1232,16 +1224,12 @@ impl AppState {
         }
         let value = value.trim();
         match kind {
-            "signal_bot_connect"
-            | "signal_bot_refresh"
-            | "billing_refresh"
-            | "retry_failed_delivery"
-            | "clear_extension_dashboard" => {
+            "billing_refresh" | "retry_failed_delivery" | "clear_extension_dashboard" => {
                 if !value.is_empty() {
                     return Err("This command does not take a value.".into());
                 }
             }
-            "set_browser_notifications" | "set_relay_enabled" => {
+            "set_browser_notifications" => {
                 if value != "true" && value != "false" {
                     return Err("Value must be true or false.".into());
                 }
@@ -1828,11 +1816,8 @@ impl AppState {
         browser: Option<Browser>,
         browser_label: Option<String>,
         browser_user_agent: Option<String>,
-        signal_bot: serde_json::Value,
         billing: serde_json::Value,
         delivery_settings: serde_json::Value,
-        relay: serde_json::Value,
-        telegram_connection: serde_json::Value,
     ) {
         let Some(instance_id) = instance_id.and_then(normalize_instance_id) else {
             return;
@@ -1850,11 +1835,8 @@ impl AppState {
                     .map(|ua| ua.chars().take(240).collect::<String>())
                     .filter(|ua| !ua.is_empty()),
                 last_seen_at_ms: now_ms(),
-                signal_bot,
                 billing,
                 delivery_settings,
-                relay,
-                telegram_connection,
             },
         );
     }
@@ -1963,7 +1945,6 @@ impl AppState {
             price_min: profile.price_min.clone(),
             price_max: profile.price_max.clone(),
             lookback_ms: profile.lookback_ms,
-            signal_bot: serde_json::Value::Null,
             metrics: serde_json::Value::Null,
             diagnostics: serde_json::Value::Null,
             recent_matches: serde_json::Value::Null,
@@ -3606,7 +3587,7 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_facebook_source_status_does_not_auto_add_or_record() {
+    fn unsupported_source_status_does_not_auto_add_or_record() {
         let mut state = AppState {
             config_path: std::path::PathBuf::new(),
             learning_path: std::path::PathBuf::new(),
@@ -3616,11 +3597,11 @@ mod tests {
         };
         let first = state.record_source_status(
             None,
-            "https://www.facebook.com/groups/NYC.Marketplace/permalink/123",
-            Some("NYC Marketplace".into()),
+            "https://example.test/legacy-source/item/123",
+            Some("Legacy source".into()),
             Some(Browser::Edge),
             false,
-            "facebook".into(),
+            "legacy_source".into(),
             "active".into(),
             Some("Monitoring active.".into()),
             None,
@@ -3641,10 +3622,10 @@ mod tests {
             runtime: RuntimeState::default(),
         };
         state.config.groups.push(crate::config::Group {
-            id: "old_facebook".into(),
+            id: "old_unsupported".into(),
             name: "Old unsupported source".into(),
-            url: "https://www.facebook.com/groups/legacy".into(),
-            source: Some(GroupSource::Facebook),
+            url: "https://example.test/legacy-source".into(),
+            source: Some(GroupSource::Unsupported("legacy_source".into())),
             browser: Some(Browser::Chrome),
             created_at: 0,
         });
@@ -3666,7 +3647,7 @@ mod tests {
         });
         state.config.slots.push(crate::config::SlotAssign {
             slot: 1,
-            group_id: "old_facebook".into(),
+            group_id: "old_unsupported".into(),
             standby: false,
         });
         state.config.slots.push(crate::config::SlotAssign {
@@ -3688,7 +3669,7 @@ mod tests {
     }
 
     #[test]
-    fn facebook_source_cannot_repaint_telegram_cards() {
+    fn unsupported_source_cannot_repaint_telegram_cards() {
         let mut state = state_with_baraholka_slot();
         let outcome = state.record_source_status(
             None,
@@ -3696,7 +3677,7 @@ mod tests {
             Some("Wrong source".into()),
             Some(Browser::Chrome),
             false,
-            "facebook".into(),
+            "legacy_source".into(),
             "active".into(),
             Some("Should not apply.".into()),
             None,
@@ -5233,7 +5214,7 @@ mod tests {
             },
             runtime: RuntimeState::default(),
         };
-        let id = state.start_pairing("GroupSignal Telegram Monitor", "chrome-extension://abc");
+        let id = state.start_pairing("grpsignal Telegram Monitor", "chrome-extension://abc");
         assert!(matches!(state.poll_pairing(&id), PairingPoll::Pending));
         // unknown id is gone, not pending
         assert!(matches!(state.poll_pairing("pr_nope"), PairingPoll::Gone));

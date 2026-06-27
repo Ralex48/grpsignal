@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /*
- * GroupSignal load simulator.
+ * grpsignal load simulator.
  *
  * This does not touch Telegram or Chrome. It models the two bottlenecks that
  * matter for the product decision:
@@ -378,7 +378,7 @@ function printSummary(options, traffic, localResult, deliveryResults, cpu) {
   const alertRate = alerts / (traffic.durationMs / 1000);
   const rawRate = rawEvents / (traffic.durationMs / 1000);
 
-  console.log("GroupSignal load simulation");
+  console.log("grpsignal load simulation");
   console.log("==========================");
   console.log(`users: ${options.users}`);
   console.log(`groups/user: ${options.groupsPerUser}`);

@@ -121,7 +121,6 @@ fn sanitize_diagnostics_string(value: &str) -> Value {
     let lower = text.to_ascii_lowercase();
     if lower.contains("http://")
         || lower.contains("https://")
-        || lower.contains("facebook.com")
         || lower.contains("fbid")
         || lower.contains("bearer ")
     {
@@ -646,7 +645,6 @@ fn handle_source_status(
             .get("lookbackMs")
             .or_else(|| payload.get("lookback_ms"))
             .and_then(|value| value.as_u64().or_else(|| value.as_str()?.parse().ok()));
-        let signal_bot = payload.get("signalBot").cloned().unwrap_or(Value::Null);
         let metrics = payload.get("metrics").cloned().unwrap_or(Value::Null);
         let diagnostics = source_diagnostics_from_payload(&payload);
         let recent_matches = payload.get("recentMatches").cloned().unwrap_or(Value::Null);
@@ -656,7 +654,6 @@ fn handle_source_status(
             && price_text("priceMin", "price_min").is_empty()
             && price_text("priceMax", "price_max").is_empty()
             && lookback_ms.is_none()
-            && signal_bot.is_null()
             && metrics.is_null()
             && diagnostics.is_null()
             && recent_matches.is_null()
@@ -670,7 +667,6 @@ fn handle_source_status(
                 price_min: price_text("priceMin", "price_min"),
                 price_max: price_text("priceMax", "price_max"),
                 lookback_ms,
-                signal_bot,
                 metrics,
                 diagnostics,
                 recent_matches,
@@ -717,17 +713,10 @@ fn handle_source_status(
                 browser,
                 browser_label.clone(),
                 browser_user_agent.clone(),
-                payload.get("signalBot").cloned().unwrap_or(Value::Null),
                 payload.get("billing").cloned().unwrap_or(Value::Null),
                 payload
                     .get("deliverySettings")
                     .or_else(|| payload.get("delivery_settings"))
-                    .cloned()
-                    .unwrap_or(Value::Null),
-                payload.get("relay").cloned().unwrap_or(Value::Null),
-                payload
-                    .get("telegramConnection")
-                    .or_else(|| payload.get("telegram_connection"))
                     .cloned()
                     .unwrap_or(Value::Null),
             );
@@ -1189,10 +1178,6 @@ fn helper_access_status_from_license(license: Option<&config::LicenseConfig>) ->
                 .pointer("/limits/local_ai_connection")
                 .and_then(Value::as_bool)
                 .unwrap_or(active),
-            "signal_bot": entitlement
-                .pointer("/limits/signal_bot")
-                .and_then(Value::as_bool)
-                .unwrap_or(active),
             "max_devices": entitlement
                 .get("maxDevices")
                 .and_then(Value::as_u64)
@@ -1268,7 +1253,7 @@ fn handle_request(
                 .with_header(header("Access-Control-Allow-Origin", origin))
                 .with_header(header(
                     "Access-Control-Allow-Headers",
-                    "Content-Type, X-GroupSignal-Token, Authorization",
+                    "Content-Type, X-GrpSignal-Token, Authorization",
                 ))
                 .with_header(header("Access-Control-Allow-Methods", "GET, POST, OPTIONS"))
                 .with_header(header("Access-Control-Allow-Private-Network", "true"));
@@ -1313,7 +1298,7 @@ fn handle_request(
     let provided = request
         .headers()
         .iter()
-        .find(|h| h.field.equiv("X-GroupSignal-Token"))
+        .find(|h| h.field.equiv("X-GrpSignal-Token"))
         .map(|h| h.value.as_str().to_string())
         .or_else(|| {
             request
@@ -1560,7 +1545,6 @@ mod tests {
                 "exports": true,
                 "ai_review": false,
                 "local_ai_connection": active,
-                "signal_bot": active,
                 "max_devices": 2,
                 "max_sources": if access_path == "free" { 1 } else { 8 },
                 "max_matches": if access_path == "free" { 5000 } else { 50000 }
@@ -1587,7 +1571,6 @@ mod tests {
                         "exports": true,
                         "ai_review": false,
                         "local_ai_connection": active,
-                        "signal_bot": active,
                         "max_sources": if access_path == "free" { 1 } else { 8 },
                         "max_matches": if access_path == "free" { 5000 } else { 50000 }
                     },

@@ -40,7 +40,6 @@ function usage() {
     "  node extensions/telegram-monitor/tools/preflight.js [options]",
     "",
     "Options:",
-    "  --with-relay     also run relay/tools/pairing-smoke-test.js when present",
     "  --skip-report    skip checking the newest exported report",
     "  --help",
     "",
@@ -53,7 +52,6 @@ function usage() {
 
 function parseArgs(argv) {
   const options = {
-    withRelay: false,
     skipReport: false,
   };
 
@@ -62,10 +60,6 @@ function parseArgs(argv) {
     if (arg === "--help" || arg === "-h") {
       console.log(usage());
       process.exit(0);
-    }
-    if (arg === "--with-relay") {
-      options.withRelay = true;
-      continue;
     }
     if (arg === "--skip-report") {
       options.skipReport = true;
@@ -315,7 +309,7 @@ function assertExtensionChannelBranding() {
   }
   if (!(telegramPopup.includes("Pilot access ended. Open grpsignal account to upgrade.") ||
       telegramPopup.includes('t("block.pilotEnded")')) ||
-    !telegramBackground.includes("groupalert_telegram_monitor_helper_access_check") ||
+    !telegramBackground.includes("grpsignal_telegram_monitor_helper_access_check") ||
     !telegramBackground.includes("pauseMonitoringForHelperAccess") ||
     !telegramBackground.includes("helperAccessBlocksMonitoring") ||
     !telegramBackground.includes("helperAccessTimestampExpired(access.pilotEndsAt)") ||
@@ -331,7 +325,7 @@ function assertExtensionChannelBranding() {
     throw new Error("Workspace Helper must gate monitoring on signed grpsignal access while keeping reports/export capability visible.");
   }
   if (!telegramHtml.includes("keyword-negative") ||
-    !telegramPopup.includes("groupalert_telegram_monitor_keyword_negative_words") ||
+    !telegramPopup.includes("grpsignal_telegram_monitor_keyword_negative_words") ||
     !telegramContent.includes("findSuppressedKeyword") ||
     !telegramBackground.includes("set_negative_keywords")) {
     throw new Error("Telegram monitor must expose and apply excluded-word filters.");
@@ -356,7 +350,7 @@ function assertExtensionChannelBranding() {
     telegramPopup.includes("Disconnect group")) {
     throw new Error("Telegram Helper settings must expose app-level pairing plus simple per-monitor disconnect controls.");
   }
-  if (!telegramPopup.includes("groupalert_telegram_monitor_keyword_config_by_hash_v1") ||
+  if (!telegramPopup.includes("grpsignal_telegram_monitor_keyword_config_by_hash_v1") ||
     !telegramPopup.includes("activeKeywordScope") ||
     !telegramContent.includes("keywordScope(monitorHash || getCurrentHash())") ||
     !telegramBackground.includes("updateScopedKeywordConfig")) {
@@ -376,7 +370,7 @@ function assertExtensionChannelBranding() {
     !telegramBackground.includes("extensionInstanceId: ensureExtensionInstanceId()") ||
     !telegramBackground.includes("/local/v1/commands?source=telegram&instanceId=") ||
     !telegramBackground.includes("/local/v1/command-results") ||
-    !telegramBackground.includes("\"X-GroupSignal-Token\": helper.token") ||
+    !telegramBackground.includes("\"X-GrpSignal-Token\": helper.token") ||
     !telegramBackground.includes("postHelperCommandResult(command, \"started\"") ||
     !telegramBackground.includes("postHelperCommandResult(command, \"stopped\"") ||
     !telegramBackground.includes("postHelperCommandResult(command, \"cleared\"") ||
@@ -398,7 +392,6 @@ function assertExtensionChannelBranding() {
       telegramPopup.includes('t("helper.status.historyHit")')) ||
     !telegramBackground.includes("runHelperInstanceCommand(command") ||
     !telegramBackground.includes("\"set_filter_profile\"") ||
-    !telegramBackground.includes("\"signal_bot_connect\"") ||
     !telegramBackground.includes("\"set_browser_notifications\"") ||
     !telegramBackground.includes("\"billing_checkout\"") ||
     !telegramBackground.includes("focusHelperTarget(target)") ||
@@ -439,48 +432,16 @@ function assertExtensionChannelBranding() {
   }
   if (!telegramBackground.includes("TELEGRAM_WEB_TAB_URLS") ||
     !telegramBackground.includes("wakeExistingTelegramTabs") ||
-    !telegramBackground.includes("groupalert_telegram_monitor_snapshot") ||
+    !telegramBackground.includes("grpsignal_telegram_monitor_snapshot") ||
     !telegramBackground.includes("chrome.scripting.executeScript") ||
     !telegramManifest.host_permissions?.includes("https://web.telegram.org/*") ||
     !telegramBackground.includes("wakeExistingTelegramTabs(\"popup_state\")") ||
     !telegramBackground.includes("wakeExistingTelegramTabs(\"startup\")") ||
     !telegramBackground.includes("wakeExistingTelegramTabs(\"helper_pairing\"") ||
     telegramBackground.includes("pushHelperTabSeen") ||
-    telegramBackground.includes("groupalert_telegram_monitor_register_current_helper_group") ||
+    telegramBackground.includes("grpsignal_telegram_monitor_register_current_helper_group") ||
     telegramPopup.includes("registerCurrentHelperGroup(")) {
     throw new Error("Telegram helper connection must wake tabs without creating helper cards before monitoring starts.");
-  }
-  if (!telegramHtml.includes("Signal Bot Alerts") ||
-    !telegramHtml.includes("connectTelegram") ||
-    !telegramHtml.includes("Connect signal bot") ||
-    !telegramHtml.includes("Signal bot not connected") ||
-    !telegramHtml.includes("Optional: sends matched alert text through the grpsignal relay to Telegram.") ||
-    !(telegramPopup.includes("Signal bot service is unavailable. Try again in a moment.") ||
-      telegramPopup.includes('t("bot.serviceUnavailableLong")')) ||
-    !(telegramPopup.includes("Signal bot relay is not configured for this build.") ||
-      telegramPopup.includes('t("bot.relayMissing")')) ||
-    !telegramPopup.includes("openBotStartUrl") ||
-    !telegramPopup.includes("signalBotConfigMissing") ||
-    !telegramBackground.includes("SIGNAL_BOT_RELAY_MODE = \"hosted\"") ||
-    !telegramBackground.includes("HOSTED_RELAY_URL = \"https://ycqlbpapfzdynjlcwuye.functions.supabase.co/signal-relay\"") ||
-    !telegramBackground.includes("DEV_RELAY_URLS = [\"http://127.0.0.1:8787\", \"http://localhost:8787\"]") ||
-    !telegramBackground.includes("relayDevModeEnabled()") ||
-    !telegramBackground.includes("signalBotHostedRelayConfigured()") ||
-    !telegramBackground.includes("signalBotConnectionError") ||
-    !telegramBackground.includes("webhook_url") ||
-    !(telegramPopup.includes("Signal bot start link is missing. Try again later or contact support.") ||
-      telegramPopup.includes('t("bot.startMissing")')) ||
-    !(telegramPopup.includes("Signal bot relay configuration is missing. Try again later or contact support.") ||
-      telegramPopup.includes('t("bot.configMissing")')) ||
-    telegramBackground.includes("DEFAULT_RELAY_URL = \"http://127.0.0.1:8787\"") ||
-    telegramBackground.includes("kelly-passage-clients-thought.trycloudflare.com") ||
-    !telegramManifest.host_permissions?.includes("https://ycqlbpapfzdynjlcwuye.functions.supabase.co/*") ||
-    telegramManifest.host_permissions?.includes("https://grpsignal.com/*") ||
-    telegramManifest.host_permissions?.includes("https://relay.grpsignal.com/*") ||
-    telegramManifest.host_permissions?.includes("http://127.0.0.1:8787/*") ||
-    telegramManifest.host_permissions?.includes("http://localhost:8787/*") ||
-    telegramManifest.host_permissions?.includes("https://kelly-passage-clients-thought.trycloudflare.com/*")) {
-    throw new Error("Telegram Signal Bot connection must use the direct Supabase relay by default and keep localhost relay out of release manifests.");
   }
   if (!telegramHtml.includes("Scan recent loaded messages") ||
     !telegramHtml.includes("Last 15 minutes") ||
@@ -698,9 +659,9 @@ function assertHelperBrowserReporter() {
   if (!telegramBackground.includes("\\bEdg\\/") || !telegramBackground.includes("\\bFirefox\\/")) {
     throw new Error("Telegram helper browser detection must distinguish Edge and Firefox.");
   }
-  if (!telegramBackground.includes("groupalert_telegram_monitor_helper_resync") ||
+  if (!telegramBackground.includes("grpsignal_telegram_monitor_helper_resync") ||
     !telegramBackground.includes("forceAdd: true") ||
-    !telegramPopup.includes("groupalert_telegram_monitor_helper_resync")) {
+    !telegramPopup.includes("grpsignal_telegram_monitor_helper_resync")) {
     throw new Error("Telegram helper reconnect must resync active monitors and force-add removed cards intentionally.");
   }
 }
@@ -742,7 +703,7 @@ function assertFirefoxAddOnPackaging() {
   if (!popupHtml.includes("<script src=\"browser-compat.js\"></script>")) {
     throw new Error("Telegram popup must load the Firefox compatibility shim before popup logic.");
   }
-  if (!compat.includes("__groupSignalCompatInstalled") ||
+  if (!compat.includes("__grpsignalCompatInstalled") ||
     !compat.includes("[\"storage\", \"local\", \"get\"]") ||
     !compat.includes("[\"tabs\", \"sendMessage\"]") ||
     !compat.includes("[\"scripting\", \"executeScript\"]")) {
@@ -832,7 +793,7 @@ function assertFirefoxCompatNoopsWithoutBrowser() {
   if (sandbox.chrome.tabs.sendMessage !== originalSendMessage) {
     throw new Error("compat shim must not patch Chromium when browser API is absent.");
   }
-  if (sandbox.chrome.__groupSignalCompatInstalled) {
+  if (sandbox.chrome.__grpsignalCompatInstalled) {
     throw new Error("compat shim must not mark Chromium as compatibility-patched.");
   }
 }
@@ -1084,21 +1045,6 @@ function main() {
       ["extensions/telegram-monitor/tools/report-doctor.js"],
       { showStdoutOnPass: true }
     ));
-  }
-
-  if (options.withRelay) {
-    const relaySmokeTest = "relay/tools/pairing-smoke-test.js";
-    if (fs.existsSync(path.join(REPO_ROOT, relaySmokeTest))) {
-      checks.push(runCheck(
-        "relay pairing smoke test",
-        [relaySmokeTest],
-        { showStdoutOnPass: true }
-      ));
-    } else {
-      checks.push(runStaticCheck("relay pairing smoke test", () => {
-        throw new Error("relay smoke test is not included in this clean repository.");
-      }));
-    }
   }
 
   const failed = checks.filter((check) => !check.ok);

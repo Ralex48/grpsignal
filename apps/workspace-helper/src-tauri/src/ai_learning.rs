@@ -1467,7 +1467,7 @@ mod tests {
         assert!(record_explicit_ai_user_learning_event(true, &path, &lock, event).is_err());
 
         let mut event = valid_new_event();
-        event.search_profile_id = Some("fb.com/groups/private".into());
+        event.search_profile_id = Some("https://example.test/private".into());
         assert!(record_explicit_ai_user_learning_event(true, &path, &lock, event).is_err());
     }
 

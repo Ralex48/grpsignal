@@ -147,7 +147,6 @@ impl Browser {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum GroupSource {
     Telegram,
-    Facebook,
     Unsupported(String),
 }
 
@@ -155,7 +154,6 @@ impl GroupSource {
     pub fn as_str(&self) -> &str {
         match self {
             GroupSource::Telegram => "telegram",
-            GroupSource::Facebook => "facebook",
             GroupSource::Unsupported(value) => value.as_str(),
         }
     }
@@ -163,7 +161,6 @@ impl GroupSource {
     pub fn from_source_text(value: &str) -> Option<Self> {
         match value.trim().to_ascii_lowercase().as_str() {
             "telegram" => Some(GroupSource::Telegram),
-            "facebook" => Some(GroupSource::Facebook),
             _ => None,
         }
     }
@@ -175,7 +172,6 @@ impl GroupSource {
         }
         Some(match value.as_str() {
             "telegram" => GroupSource::Telegram,
-            "facebook" => GroupSource::Facebook,
             _ => GroupSource::Unsupported(value),
         })
     }
@@ -857,8 +853,6 @@ fn ai_profile_name_has_private_marker(value: &str) -> bool {
         "telegram.me/",
         "joinchat",
         "tg://",
-        "facebook.com/",
-        "fb.com/",
         "invite/",
         "access_token",
         "authtoken",
@@ -2092,7 +2086,7 @@ mod tests {
     }
 
     #[test]
-    fn old_facebook_and_unknown_source_values_load_without_repairing_away() {
+    fn old_unsupported_source_values_load_without_repairing_away() {
         let path = temp_config_path("old-unsupported-sources");
         fs::write(
             &path,
@@ -2106,10 +2100,10 @@ mod tests {
               "tokenCreatedAt": 1,
               "groups": [
                 {
-                  "id": "old_facebook",
+                  "id": "old_unsupported",
                   "name": "Old unsupported source",
-                  "url": "https://www.facebook.com/groups/legacy",
-                  "source": "facebook",
+                  "url": "https://example.test/legacy-source",
+                  "source": "legacy_source",
                   "browser": "chrome",
                   "createdAt": 1
                 },
@@ -2123,7 +2117,7 @@ mod tests {
                 }
               ],
               "slots": [
-                { "slot": 1, "groupId": "old_facebook", "standby": false },
+                { "slot": 1, "groupId": "old_unsupported", "standby": false },
                 { "slot": 2, "groupId": "old_unknown", "standby": true }
               ]
             }"#,
@@ -2134,7 +2128,10 @@ mod tests {
 
         assert_eq!(loaded.groups.len(), 2);
         assert_eq!(loaded.slots.len(), 2);
-        assert_eq!(loaded.groups[0].source, Some(GroupSource::Facebook));
+        assert_eq!(
+            loaded.groups[0].source,
+            Some(GroupSource::Unsupported("legacy_source".into()))
+        );
         assert_eq!(
             loaded.groups[1].source,
             Some(GroupSource::Unsupported("legacy_custom_source".into()))

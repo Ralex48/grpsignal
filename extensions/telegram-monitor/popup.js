@@ -1,7 +1,7 @@
 const POLL_MS = 1000;
 const DEFAULT_SILENT_AFTER_MS = 90000;
 const EXPECTED_MATCH_GRACE_MS = 10000;
-const SETTINGS_KEY = "groupalert_telegram_monitor_settings_v1";
+const SETTINGS_KEY = "grpsignal_telegram_monitor_settings_v1";
 const LOOKBACK_FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 const LOOKBACK_ONE_HOUR_MS = 60 * 60 * 1000;
 const DEFAULT_SETTINGS = {
@@ -33,8 +33,6 @@ const exportBtn = document.querySelector("#export");
 const retryDeliveryBtn = document.querySelector("#retryDelivery");
 const toggleBrowserAlertsBtn = document.querySelector("#toggleBrowserAlerts");
 const browserNotificationStatusEl = document.querySelector("#browserNotificationStatus");
-const connectTelegramBtn = document.querySelector("#connectTelegram");
-const connectStatusEl = document.querySelector("#connectStatus");
 const billingStatusEl = document.querySelector("#billingStatus");
 const billingHelpEl = document.querySelector("#billingHelp");
 const refreshBillingBtn = document.querySelector("#refreshBilling");
@@ -69,21 +67,21 @@ const helperGroupListEl = document.querySelector("#helper-group-list");
 const diagnosticsOutputEl = document.querySelector("#diagnostics-output");
 const copyDiagnosticsBtn = document.querySelector("#copyDiagnostics");
 
-const KEYWORD_WORDS_KEY = "groupalert_telegram_monitor_keyword_custom_words";
-const KEYWORD_NEGATIVE_WORDS_KEY = "groupalert_telegram_monitor_keyword_negative_words";
-const KEYWORD_MATCH_MODE_KEY = "groupalert_telegram_monitor_keyword_match_mode";
-const KEYWORD_CONFIG_BY_HASH_KEY = "groupalert_telegram_monitor_keyword_config_by_hash_v1";
-const PRICE_MIN_KEY = "groupalert_telegram_monitor_price_min";
-const PRICE_MAX_KEY = "groupalert_telegram_monitor_price_max";
-const KeywordFilterConfig = globalThis.GroupAlertKeywordFilterConfig;
+const KEYWORD_WORDS_KEY = "grpsignal_telegram_monitor_keyword_custom_words";
+const KEYWORD_NEGATIVE_WORDS_KEY = "grpsignal_telegram_monitor_keyword_negative_words";
+const KEYWORD_MATCH_MODE_KEY = "grpsignal_telegram_monitor_keyword_match_mode";
+const KEYWORD_CONFIG_BY_HASH_KEY = "grpsignal_telegram_monitor_keyword_config_by_hash_v1";
+const PRICE_MIN_KEY = "grpsignal_telegram_monitor_price_min";
+const PRICE_MAX_KEY = "grpsignal_telegram_monitor_price_max";
+const KeywordFilterConfig = globalThis.GrpSignalKeywordFilterConfig;
 const HELPER_DOWNLOAD_URL = "https://grpsignal.com/download/";
 const TELEGRAM_K_URL = "https://web.telegram.org/k/";
-const I18N = globalThis.GroupSignalI18n || null;
+const I18N = globalThis.GrpSignalI18n || null;
 
 const DEBUG_TOOLS = (() => {
   try {
     return new URLSearchParams(location.search).get("debug") === "1" ||
-      localStorage.getItem("groupalert_debug") === "1";
+      localStorage.getItem("grpsignal_debug") === "1";
   } catch {
     return false;
   }
@@ -332,7 +330,7 @@ async function readActiveTelegramSnapshot() {
   activeTabId = tab.id;
   activeTabUrl = tab.url || "";
 
-  let response = await sendActiveTabMessage(tab.id, { type: "groupalert_telegram_monitor_snapshot" });
+  let response = await sendActiveTabMessage(tab.id, { type: "grpsignal_telegram_monitor_snapshot" });
   if (!response?.ok || !response.snapshot) {
     let hash = "";
     try {
@@ -499,7 +497,6 @@ function compactDelivery(entry = {}) {
     attempts: entry.attempts || 0,
     error: entry.error || null,
     notification_id: entry.notification_id || null,
-    relay_delivery: entry.relay_delivery || null,
     created_at: entry.created_at,
     updated_at: entry.updated_at,
     delivered_at: entry.delivered_at || null,
@@ -912,20 +909,13 @@ function buildReport(state) {
   const audit = buildAudit(rawMessages, matches, nowMs);
 
   return {
-    report_type: "groupalert_telegram_monitor_report",
+    report_type: "grpsignal_telegram_monitor_report",
     report_version: 1,
     generated_at: new Date(nowMs).toISOString(),
     settings,
     delivery_settings: {
       browser_notifications_enabled: state?.delivery_settings?.browser_notifications_enabled === true,
       updated_at: state?.delivery_settings?.updated_at || null,
-    },
-    relay: {
-      enabled: Boolean(state?.relay?.enabled),
-      base_url: state?.relay?.base_url || null,
-      last_error: state?.relay?.last_error || null,
-      last_error_at: state?.relay?.last_error_at || null,
-      last_delivery_at: state?.relay?.last_delivery_at || null,
     },
     summary: {
       monitors: monitors.length,
@@ -1539,8 +1529,6 @@ function supportDiagnosticsText(state = {}) {
     `activeMonitor=${Boolean(activeMonitor)}`,
     `activeMonitorStatus=${activeMonitor ? safeDiagnosticString(effectiveStatus(activeMonitor, Date.now())) : "none"}`,
     `monitorCount=${monitors.length}`,
-    `signalBotStatus=${safeDiagnosticString(state.telegram_connection?.status || "unknown")}`,
-    `relayMode=${safeDiagnosticString(state.relay?.relay_mode || "hosted")}`,
     `updatedAt=${safeDiagnosticString(state.updated_at || "unknown")}`,
   ];
   return lines.join("\n");
@@ -1614,8 +1602,6 @@ function render(state) {
   renderAudit(audit);
   renderMatches(state.matches || []);
   renderEvents(state.events || []);
-  renderRelay(state);
-  renderTelegramConnection(state.telegram_connection);
   renderBilling(state);
   renderDiagnostics(state);
   if (retryDeliveryBtn) retryDeliveryBtn.disabled = delivery.failed === 0;
@@ -1670,7 +1656,7 @@ async function maybeAutoReattachSilentCurrentTab(state) {
   lastAutoReattachAttempt = { key: attemptKey, at: now };
   autoReattachInFlight = true;
   const response = await activeTabRequest({
-    type: "groupalert_telegram_monitor_activate",
+    type: "grpsignal_telegram_monitor_activate",
     lookback_ms: normalizeLookbackMs(monitor.lookback_ms),
   });
   autoReattachInFlight = false;
@@ -1681,7 +1667,7 @@ async function maybeAutoReattachSilentCurrentTab(state) {
   }
 
   activationNotice = null;
-  const latest = await request({ type: "groupalert_telegram_monitor_get_state" });
+  const latest = await request({ type: "grpsignal_telegram_monitor_get_state" });
   return latest?.ok ? latest.state : null;
 }
 
@@ -1706,7 +1692,7 @@ async function refresh() {
   const tab = await getActiveTab();
   activeTabId = tab?.id ?? null;
   await refreshActiveKeywordScope();
-  const response = await request({ type: "groupalert_telegram_monitor_get_state" });
+  const response = await request({ type: "grpsignal_telegram_monitor_get_state" });
   if (!response?.ok) {
     monitorsEl.textContent = "";
     monitorsEl.append(node("div", "empty", response?.error || t("state.couldNotRead")));
@@ -1721,7 +1707,7 @@ async function refresh() {
 
 async function clearState() {
   if (!confirm(t("confirm.clearDashboard"))) return;
-  const response = await request({ type: "groupalert_telegram_monitor_clear_state" });
+  const response = await request({ type: "grpsignal_telegram_monitor_clear_state" });
   if (response?.ok) render(response.state);
 }
 
@@ -1730,7 +1716,7 @@ async function retryFailedDelivery() {
   retryDeliveryBtn.disabled = true;
   const previousText = retryDeliveryBtn.textContent;
   retryDeliveryBtn.textContent = t("delivery.retrying");
-  const response = await request({ type: "groupalert_telegram_monitor_retry_failed_delivery" });
+  const response = await request({ type: "grpsignal_telegram_monitor_retry_failed_delivery" });
   if (response?.ok) {
     activationNotice = null;
     render(response.state);
@@ -1749,7 +1735,7 @@ async function toggleBrowserAlerts() {
   const currentlyEnabled = lastState?.delivery_settings?.browser_notifications_enabled === true;
   toggleBrowserAlertsBtn.disabled = true;
   const response = await request({
-    type: "groupalert_telegram_monitor_set_browser_notifications_enabled",
+    type: "grpsignal_telegram_monitor_set_browser_notifications_enabled",
     enabled: !currentlyEnabled,
   });
   if (response?.ok) {
@@ -1765,7 +1751,7 @@ async function toggleBrowserAlerts() {
 async function refreshBilling() {
   if (!refreshBillingBtn) return;
   refreshBillingBtn.disabled = true;
-  const response = await request({ type: "groupalert_telegram_monitor_billing_status" });
+  const response = await request({ type: "grpsignal_telegram_monitor_billing_status" });
   if (response?.state) render(response.state);
   const billing = response?.state?.billing || response?.billing || lastState?.billing || {};
   if (
@@ -1786,7 +1772,7 @@ async function startBillingCheckout(plan = "annual") {
   button.disabled = true;
   const previousText = button.textContent;
   button.textContent = t("account.opening");
-  const response = await request({ type: "groupalert_telegram_monitor_billing_checkout", plan });
+  const response = await request({ type: "grpsignal_telegram_monitor_billing_checkout", plan });
   if (response?.state) render(response.state);
   const billing = response?.state?.billing || response?.billing || lastState?.billing || {};
   activationNotice = response?.ok
@@ -1802,9 +1788,9 @@ async function startBillingCheckout(plan = "annual") {
 async function stopMonitor(tabId, label = "this group") {
   if (!Number.isInteger(tabId)) return;
   // Tell that tab's content script to stop, then drop the monitor row.
-  await sendActiveTabMessage(tabId, { type: "groupalert_telegram_monitor_deactivate" });
+  await sendActiveTabMessage(tabId, { type: "grpsignal_telegram_monitor_deactivate" });
   const cleanup = await request({
-    type: "groupalert_telegram_monitor_deactivate_monitor",
+    type: "grpsignal_telegram_monitor_deactivate_monitor",
     tab_id: tabId,
   });
   setActionStatus(cleanup?.ok
@@ -1830,7 +1816,7 @@ async function activateCurrentChat() {
     return;
   }
   if (!shouldDeactivate) {
-    const accessCheck = await request({ type: "groupalert_telegram_monitor_helper_access_check" });
+    const accessCheck = await request({ type: "grpsignal_telegram_monitor_helper_access_check" });
     if (accessCheck?.state) render(accessCheck.state);
     const helperBlock = helperMonitoringBlock(accessCheck?.state?.helper || lastState?.helper || {});
     if (helperBlock.blocked) {
@@ -1850,12 +1836,12 @@ async function activateCurrentChat() {
   activateBtn.textContent = shouldDeactivate ? t("activation.deactivating") : shouldReattach ? t("activation.reattaching") : t("activation.activating");
 
   const response = await activeTabRequest({
-    type: shouldDeactivate ? "groupalert_telegram_monitor_deactivate" : "groupalert_telegram_monitor_activate",
+    type: shouldDeactivate ? "grpsignal_telegram_monitor_deactivate" : "grpsignal_telegram_monitor_activate",
     lookback_ms: selectedLookbackMs(),
   });
   if (shouldDeactivate) {
     const cleanup = await request({
-      type: "groupalert_telegram_monitor_deactivate_monitor",
+      type: "grpsignal_telegram_monitor_deactivate_monitor",
       tab_id: activeTabId,
     });
     activationNotice = response?.ok
@@ -1888,7 +1874,7 @@ async function exportReport() {
   const report = buildReport(state);
   const text = `${JSON.stringify(report, reportJsonReplacer, 2)}\n`;
   downloadTextFile(
-    `groupalert-report-${filenameTimestamp(new Date(state.now_ms || Date.now()))}.json`,
+    `grpsignal-report-${filenameTimestamp(new Date(state.now_ms || Date.now()))}.json`,
     text,
     "application/json"
   );
@@ -2282,7 +2268,7 @@ async function applyHelperPairing() {
   if (helperApplyBtn) helperApplyBtn.disabled = true;
   try {
     const response = await request({
-      type: "groupalert_telegram_monitor_set_helper_pairing",
+      type: "grpsignal_telegram_monitor_set_helper_pairing",
       helper_token: helperTokenEl.value.trim(),
       helper_port: helperPortEl?.value ? Number(helperPortEl.value) : undefined,
     });
@@ -2297,7 +2283,7 @@ async function clearHelperPairing() {
   if (helperTokenEl) helperTokenEl.value = "";
   if (helperPortEl) helperPortEl.value = "";
   const response = await request({
-    type: "groupalert_telegram_monitor_set_helper_pairing",
+    type: "grpsignal_telegram_monitor_set_helper_pairing",
     helper_token: "",
   });
   renderHelperPairing(response?.helper);
@@ -2311,7 +2297,7 @@ async function startHelperConnect() {
   let helperForButton = null;
   try {
     const response = await request({
-      type: "groupalert_telegram_monitor_helper_pair_start",
+      type: "grpsignal_telegram_monitor_helper_pair_start",
       helper_port: helperPortEl?.value ? Number(helperPortEl.value) : undefined,
     });
     helperForButton = response?.helper;
@@ -2319,7 +2305,7 @@ async function startHelperConnect() {
     // Track the handshake while the panel stays open.
     if (helperConnectPoll) clearInterval(helperConnectPoll);
     helperConnectPoll = setInterval(async () => {
-      const update = await request({ type: "groupalert_telegram_monitor_get_state" });
+      const update = await request({ type: "grpsignal_telegram_monitor_get_state" });
       const helper = update?.state?.helper;
       renderHelperPairing(helper || {});
       if (helper?.pairing_status !== "waiting") {
@@ -2332,7 +2318,7 @@ async function startHelperConnect() {
       if (helperConnectPoll) {
         clearInterval(helperConnectPoll);
         helperConnectPoll = null;
-        request({ type: "groupalert_telegram_monitor_get_state" })
+        request({ type: "grpsignal_telegram_monitor_get_state" })
           .then((update) => renderHelperPairing(update?.state?.helper || helperForButton || {}))
           .catch(() => renderHelperPairing(helperForButton || {}));
       }
@@ -2347,7 +2333,7 @@ async function connectOrReconnectHelper() {
   if (helper.enabled && helper.token) {
     if (helperConnectBtn) helperConnectBtn.disabled = true;
     try {
-      const response = await request({ type: "groupalert_telegram_monitor_helper_resync" });
+      const response = await request({ type: "grpsignal_telegram_monitor_helper_resync" });
       if (response?.state) render(response.state);
       renderHelperPairing(response?.helper || response?.state?.helper || helper);
       setActionStatus(response?.ok ? t("helper.status.syncRequested") : t("helper.status.syncFailed"), !response?.ok);
@@ -2390,145 +2376,8 @@ async function copyDiagnostics() {
   }
 }
 
-function renderTelegramConnection(connection = {}) {
-  if (!connectStatusEl || !connectTelegramBtn) return;
-  const connected = connection?.connected === true || connection?.status === "connected";
-  const relayError = String(lastState?.relay?.last_error || "");
-  const hostedRelayMissing = lastState?.relay?.hosted_configured === false || relayError === "signal_bot_hosted_relay_missing";
-  const configMissing = hostedRelayMissing || signalBotConfigMissing(relayError);
-  const helperUnavailable = relayError === "signal_bot_relay_unreachable";
-  connectStatusEl.classList.toggle("connected", connected);
-  connectTelegramBtn.disabled = configMissing;
-  connectTelegramBtn.title = "";
-  if (connected) {
-    const handle = connection.telegram_username
-      ? `@${connection.telegram_username}`
-      : (connection.telegram_chat_id_tail ? `…${connection.telegram_chat_id_tail}` : "");
-    connectStatusEl.textContent = handle ? t("bot.connectedAs", { handle }) : t("bot.connected");
-    connectTelegramBtn.textContent = t("button.reconnectSignalBot");
-    connectTelegramBtn.classList.remove("primary");
-    connectTelegramBtn.classList.add("btn-subtle");
-  } else if (configMissing) {
-    connectStatusEl.textContent = signalBotErrorMessage({
-      error: hostedRelayMissing ? "signal_bot_hosted_relay_missing" : relayError,
-    });
-    connectTelegramBtn.textContent = t("button.connectSignalBot");
-    connectTelegramBtn.title = t("bot.relayMissing");
-    connectTelegramBtn.classList.add("primary");
-    connectTelegramBtn.classList.remove("btn-subtle");
-  } else if (helperUnavailable) {
-    connectStatusEl.textContent = t("bot.serviceUnavailable");
-    connectTelegramBtn.textContent = t("button.retrySignalBot");
-    connectTelegramBtn.classList.add("primary");
-    connectTelegramBtn.classList.remove("btn-subtle");
-  } else {
-    connectStatusEl.textContent = t("bot.status.notConnected");
-    connectTelegramBtn.textContent = t("button.connectSignalBot");
-    connectTelegramBtn.classList.add("primary");
-    connectTelegramBtn.classList.remove("btn-subtle");
-  }
-}
-
-function signalBotConfigMissing(error = "") {
-  return /telegram_(bot_username|webhook_url)_missing|signal_bot_(hosted_relay|username|start_link)_missing/i.test(String(error || ""));
-}
-
-function signalBotErrorMessage(response = {}) {
-  const error = String(response.error || "unknown error");
-  if (error === "signal_bot_relay_unreachable") {
-    return t("bot.serviceUnavailableLong");
-  }
-  if (error === "signal_bot_hosted_relay_missing") {
-    return t("bot.relayMissing");
-  }
-  if (error === "telegram_bot_username_missing" || error === "signal_bot_username_missing" || error === "signal_bot_start_link_missing") {
-    return t("bot.startMissing");
-  }
-  if (error === "telegram_webhook_url_missing") {
-    return t("bot.configMissing");
-  }
-  return error;
-}
-
-function openBotStartUrl(url) {
-  return new Promise((resolve) => {
-    try {
-      chrome.tabs.create({ url }, () => {
-        const error = chrome.runtime.lastError?.message;
-        resolve(error ? { ok: false, error } : { ok: true });
-      });
-    } catch (error) {
-      resolve({ ok: false, error: error instanceof Error ? error.message : String(error) });
-    }
-  });
-}
-
-async function copyBotStartUrl(url) {
-  try {
-    await navigator.clipboard?.writeText(url);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-let connectPollTimer = null;
-
-async function pollTelegramConnection(deadline) {
-  const response = await request({ type: "groupalert_telegram_monitor_telegram_connection" });
-  if (response?.telegram) renderTelegramConnection(response.telegram);
-  if (response?.telegram?.connected === true) {
-    setActionStatus(t("bot.connectedStatus"));
-    return;
-  }
-  if (response?.error) {
-    setActionStatus(t("bot.connectionCheckFailed", { error: signalBotErrorMessage(response) }), true);
-    return;
-  }
-  if (Date.now() < deadline) {
-    connectPollTimer = setTimeout(() => pollTelegramConnection(deadline), 2500);
-  } else {
-    setActionStatus(t("bot.stillNotConnected"), true);
-  }
-}
-
-async function connectTelegram() {
-  if (!connectTelegramBtn) return;
-  if (connectPollTimer) { clearTimeout(connectPollTimer); connectPollTimer = null; }
-  const previousText = connectTelegramBtn.textContent;
-  connectTelegramBtn.disabled = true;
-  connectTelegramBtn.textContent = t("bot.openingShort");
-  setActionStatus(t("bot.opening"));
-  try {
-    const response = await request({ type: "groupalert_telegram_monitor_telegram_pairing_start" });
-    if (response?.state) render(response.state);
-    if (!response?.ok || !response.bot_start_url) {
-      setActionStatus(t("bot.connectFailed", { error: signalBotErrorMessage(response) }), true);
-      return;
-    }
-    const opened = await openBotStartUrl(response.bot_start_url);
-    if (!opened.ok) {
-      const copied = await copyBotStartUrl(response.bot_start_url);
-      setActionStatus(
-        copied
-          ? t("bot.openCopied")
-          : t("bot.openManual", { url: response.bot_start_url }),
-        true,
-      );
-      return;
-    }
-    setActionStatus(t("bot.opened"));
-    pollTelegramConnection(Date.now() + 90000);
-  } finally {
-    connectTelegramBtn.disabled = false;
-    connectTelegramBtn.textContent = previousText;
-    renderTelegramConnection(lastState?.telegram_connection || {});
-  }
-}
-
 refreshBtn.addEventListener("click", refresh);
 clearBtn.addEventListener("click", clearState);
-connectTelegramBtn?.addEventListener("click", connectTelegram);
 function openSettings(options = {}) {
   if (!settingsPanelEl) return;
   settingsPanelEl.hidden = false;
@@ -2613,7 +2462,7 @@ lookbackEl.addEventListener("change", async () => {
   if (!activeMonitor) return;
 
   const response = await activeTabRequest({
-    type: "groupalert_telegram_monitor_set_lookback",
+    type: "grpsignal_telegram_monitor_set_lookback",
     lookback_ms: lookbackMs,
   });
   if (!response?.ok) {
@@ -2626,7 +2475,4 @@ lookbackEl.addEventListener("change", async () => {
 });
 
 loadSettings().then(refresh);
-request({ type: "groupalert_telegram_monitor_telegram_connection" })
-  .then((response) => { if (response?.telegram) renderTelegramConnection(response.telegram); })
-  .catch(() => { });
 setInterval(refresh, POLL_MS);

@@ -433,5 +433,5 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   }
-  root.GroupAlertKeywordFilterConfig = api;
+  root.GrpSignalKeywordFilterConfig = api;
 })(typeof globalThis !== "undefined" ? globalThis : window);

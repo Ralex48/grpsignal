@@ -35,7 +35,7 @@ export default function SupportPage() {
             <ul>
               <li>What you expected to happen.</li>
               <li>What happened instead.</li>
-              <li>Whether you were using the browser extension, Workspace Helper, or grpsignal bot alerts.</li>
+              <li>Whether you were using the browser extension, Workspace Helper, or account activation.</li>
               <li>Safe diagnostics copied from the app or extension.</li>
             </ul>
           </section>
@@ -52,9 +52,8 @@ export default function SupportPage() {
           <section>
             <h2>Privacy reminder</h2>
             <p>
-              grpsignal monitoring is local-first. Optional grpsignal bot alerts send
-              matched alert text through the grpsignal relay and Telegram only after
-              you connect the bot.
+              grpsignal monitoring is local-first. The browser extension asks Workspace
+              Helper for access and syncs local workspace state only on this device.
             </p>
           </section>
         </div>
