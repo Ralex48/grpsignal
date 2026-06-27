@@ -17,7 +17,7 @@ Deferred for this beta:
 
 - Firefox and Brave Helper launch on Windows.
 - Native Messaging.
-- Facebook support.
+- Non-Telegram source integrations.
 - OS-level page-content inspection.
 
 ## Prerequisites
@@ -54,16 +54,14 @@ Run inside a normal PowerShell window:
 ```powershell
 mkdir C:\src
 cd C:\src
-git clone https://github.com/Ralex48/groupalert.git GroupAlert
-cd GroupAlert
-git fetch origin codex/windows-11-beta-helper
-git checkout codex/windows-11-beta-helper
+git clone https://github.com/Ralex48/grpsignal.git grpsignal
+cd grpsignal
 git status --short --branch
 ```
 
 Expected:
 
-- Branch is `codex/windows-11-beta-helper`.
+- Branch is `main`, or the release branch being tested.
 - Working tree is clean after clone/checkout.
 
 ## Build Commands
@@ -71,7 +69,7 @@ Expected:
 Run from the repo root inside the Windows 11 VM:
 
 ```powershell
-cd C:\src\GroupAlert
+cd C:\src\grpsignal
 cd apps\workspace-helper
 $env:VITE_GRPSIGNAL_ENTITLEMENT_PUBLIC_JWK = '<P-256 public JWK for the beta license signer>'
 npm ci
@@ -103,7 +101,7 @@ Expected build outputs are under `apps\workspace-helper\src-tauri\target\release
 After first launch, check the app data directory:
 
 ```powershell
-$AppDir = Join-Path $env:APPDATA "com.groupsignal.workspace-helper"
+$AppDir = Join-Path $env:APPDATA "com.grpsignal.workspace-helper"
 Get-ChildItem $AppDir -Force
 Get-Content (Join-Path $AppDir "config.json")
 Test-Path (Join-Path $AppDir "source-history.sqlite")
@@ -124,7 +122,7 @@ Provider-key verification:
 
 ```powershell
 Select-String -Path (Join-Path $AppDir "config.json") -Pattern "sk-|apiKey|api_key|OpenRouter|openrouter"
-cmdkey /list | findstr /I "GroupSignal"
+cmdkey /list | findstr /I "grpsignal"
 ```
 
 Expected:
@@ -167,7 +165,7 @@ Default port:
 
 ```powershell
 netstat -ano | findstr ":17872"
-curl.exe -s http://127.0.0.1:17872/local/v1/health -H "X-GroupSignal-Token: <pairing-token>"
+curl.exe -s http://127.0.0.1:17872/local/v1/health -H "X-GrpSignal-Token: <pairing-token>"
 ```
 
 Expected:
@@ -206,7 +204,7 @@ Expected:
 2. Go to `chrome://extensions`.
 3. Enable Developer mode.
 4. Click Load unpacked.
-5. Select `C:\path\to\GroupAlert\extensions\telegram-monitor`.
+5. Select `C:\path\to\grpsignal\extensions\telegram-monitor`.
 6. Pin/open the grpsignal Telegram Monitor popup.
 7. Click Connect Helper.
 8. In Helper, approve the pairing request.

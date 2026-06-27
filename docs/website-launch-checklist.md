@@ -4,7 +4,7 @@ Use this before public launch of `website/`.
 
 ## SEO And Content Intent
 
-Do a focused keyword-mapping pass before launch. Do not rely on the old
+Do a focused keyword-mapping pass before launch. Do not rely on the deprecated
 `meta keywords` tag; use the map to shape page titles, H1s, section headings,
 body copy, FAQ questions, internal links, canonical URLs, and localized copy.
 

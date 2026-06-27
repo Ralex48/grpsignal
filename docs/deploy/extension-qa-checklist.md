@@ -3,18 +3,18 @@
 ## Package
 
 - Confirm Chrome ZIP exists in `artifacts/extensions/`.
-- Confirm Chrome unpacked folder exists at `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.1`.
+- Confirm Chrome unpacked folder exists at `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.4`.
 - Confirm Firefox readiness ZIP exists only if Firefox is being reviewed.
 - Open the packaged ZIP and verify `manifest.json` is at the archive root.
 - Verify no `.DS_Store`, `node_modules`, `tools`, `reports`, local config, or secret files are present.
-- For upload, use `artifacts/extensions/grpsignal-extension-chrome-v0.0.1.zip`.
+- For upload, use `artifacts/extensions/grpsignal-extension-chrome-v0.0.4.zip`.
 
 ## Chrome Load Unpacked
 
 - Open `chrome://extensions`.
 - Enable Developer mode.
 - Click "Load unpacked".
-- Select `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.1`.
+- Select `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.4`.
 - Confirm the extension loads without manifest errors.
 - Pin/open the toolbar popup.
 
@@ -23,7 +23,7 @@
 - Popup opens cleanly.
 - Header says `grpsignal Telegram Monitor`.
 - First-run copy is short and explains Telegram monitoring plus optional Helper.
-- The popup should feel public-ready: no developer-beta wording, no official Telegram/Facebook implication, and no scary automation language.
+- The popup should feel public-ready: no developer-beta wording, no official Telegram implication, and no scary automation language.
 - Search term placeholders read `Enter keywords: word1, word2` and `Enter excluded words: word1, word2`.
 
 ## Helper Closed State
@@ -79,20 +79,11 @@ rm -f /tmp/grpsignal-port-17872.pid /tmp/grpsignal-port-17872.log
 
 ## Recent Loaded Message Scan
 
-- Set scan mode to Live only and confirm old loaded messages are not scanned.
+- Set scan mode to Live only and confirm previously loaded messages are not scanned.
 - Set scan mode to Last 15 minutes and confirm loaded recent matches are found once.
-- Set scan mode to Last 1 hour and confirm older loaded matches are found once.
+- Set scan mode to Last 1 hour and confirm earlier loaded matches are found once.
 - Repeat scans and confirm duplicates are not created or resent.
 - Confirm the copy says unloaded group history is not fetched.
-
-## Signal Bot
-
-- Confirm Signal Bot is shown as optional.
-- Confirm the current private-beta package uses the direct Supabase relay host only because a branded relay endpoint is not live yet.
-- If relay is configured, click Connect signal bot.
-- Confirm a Telegram bot link opens or clear pairing instructions appear.
-- Confirm no bot token appears in extension code or logs.
-- If relay is unavailable, confirm the popup shows a clear error and the button is not a silent no-op.
 
 ## Unsupported Page
 
@@ -147,7 +138,6 @@ rm -f /tmp/grpsignal-port-17872.pid /tmp/grpsignal-port-17872.log
 ## Privacy and Console
 
 - Confirm local monitoring does not send raw content to Supabase by default.
-- Confirm optional Signal Bot sends only matched alert text after user connection.
 - Confirm Helper traffic goes to `127.0.0.1`.
 - Open extension service worker console and Telegram page console.
 - Confirm there are no serious runtime errors.

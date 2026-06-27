@@ -25,7 +25,6 @@ Signed limits should expose capabilities rather than pricing assumptions:
 - `exports`
 - `ai_review`
 - `local_ai_connection`
-- `signal_bot`
 - `max_devices`
 - `max_sources`
 - `max_matches`
@@ -68,7 +67,7 @@ Frontend callbacks never grant entitlement. They can only call authenticated ser
 - Rotate access key revokes existing device activations immediately.
 - Revoke device clears only that activation.
 - Locking access makes future status checks fail and causes cached entitlements to expire at their signed `offlineUntil`.
-- The old relay owner bypass and anonymous install subscription gate are deprecated; keep relay entitlement enforcement disabled until it is migrated to signed grpsignal entitlements.
+- Browser extensions should rely on Helper-signed access state instead of local trial clocks or install-only billing state.
 
 ## Manual Support SQL
 

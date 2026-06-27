@@ -4,7 +4,7 @@ Purpose: provide a local-only structure for raw Telegram monitor evidence that m
 
 Copy this template into `extensions/telegram-monitor/private-evidence/run-YYYY-MM-DD/` when you need to preserve original messages, tags, screenshots, or review notes.
 
-`extensions/telegram-monitor/private-evidence/` is ignored by git. Keep raw messages there only. Commit only sanitized entries to `specs/preset-pack-real-estate-signal-log.md`.
+`extensions/telegram-monitor/private-evidence/` is ignored by git. Keep raw messages there only. Commit only sanitized examples or screenshots that are safe for the public portfolio.
 
 Suggested local structure:
 
@@ -38,7 +38,7 @@ raw_message_location:
 keywords_used:
 tags:
 review_decision:
-sanitized_signal_log_entry_id:
+sanitized_example_id:
 notes:
 ```
 
@@ -49,5 +49,5 @@ Do not commit raw messages.
 Do not commit private screenshots.
 Do not commit private group names.
 Do not commit handles, phone numbers, exact unit addresses, or private links.
-Use the committed signal log for sanitized durable evidence only.
+Use committed sanitized examples for durable evidence only.
 ```

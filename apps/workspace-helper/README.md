@@ -68,7 +68,7 @@ This writes `store-package-local-test/` with a signed local-test `.msix`, export
 
 ## Local API
 
-The API binds to `127.0.0.1`, default port `17872`. Requests use the pairing token from Settings via `X-GroupSignal-Token: <token>` or `Authorization: Bearer <token>`.
+The API binds to `127.0.0.1`, default port `17872`. Requests use the pairing token from Settings via `X-GrpSignal-Token: <token>` or `Authorization: Bearer <token>`.
 
 | Route | Effect |
 | --- | --- |
