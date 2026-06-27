@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "grpsignal Telegram Monitor"
+  },
+  "extensionShortName": {
+    "message": "grpsignal"
+  },
+  "extensionDescription": {
+    "message": "Monitor selected Telegram Web groups locally with optional Helper sync and user-controlled alerts."
+  }
+}

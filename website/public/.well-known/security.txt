@@ -1,0 +1,4 @@
+Contact: mailto:hello@grpsignal.com
+Preferred-Languages: en
+Canonical: https://grpsignal.com/.well-known/security.txt
+Policy: https://grpsignal.com/privacy/

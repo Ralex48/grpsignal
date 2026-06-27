@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "grpsignal Telegram Monitor"
+  },
+  "extensionShortName": {
+    "message": "grpsignal"
+  },
+  "extensionDescription": {
+    "message": "Pantau grup Telegram Web terpilih secara lokal dengan sinkron Helper opsional dan peringatan yang Anda kendalikan."
+  }
+}

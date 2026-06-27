@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "grpsignal Telegram Monitor"
+  },
+  "extensionShortName": {
+    "message": "grpsignal"
+  },
+  "extensionDescription": {
+    "message": "Theo dõi nhóm Telegram Web đã chọn tại máy, có đồng bộ Helper tùy chọn và cảnh báo do bạn kiểm soát."
+  }
+}

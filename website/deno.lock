@@ -1,0 +1,23 @@
+{
+  "version": "5",
+  "remote": {
+    "https://esm.sh/@supabase/supabase-js@2.108.1": "fca0990662d240263b440bc055ea919312c0d27f7ab295e835e1644cf49200ce"
+  },
+  "workspace": {
+    "packageJson": {
+      "dependencies": [
+        "npm:@supabase/supabase-js@^2.108.1",
+        "npm:@types/node@22.15.30",
+        "npm:@types/react-dom@19.1.5",
+        "npm:@types/react@19.1.6",
+        "npm:next@15.5.19",
+        "npm:react-dom@19.1.0",
+        "npm:react@19.1.0",
+        "npm:typescript@5.8.3"
+      ],
+      "overrides": {
+        "postcss": "8.5.10"
+      }
+    }
+  }
+}

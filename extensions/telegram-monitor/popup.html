@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title data-i18n="html.title">grpsignal Telegram Monitor</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <img class="telegram-signal-mark" src="icons/telegram-signal-48.png" alt="" aria-hidden="true">
+          <div>
+            <h1>grpsignal Telegram Monitor</h1>
+            <p id="summary" data-i18n="summary.default">Local Telegram monitoring. Helper adds storage, reports, and AI filters.</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button id="openTelegramK" class="btn-subtle" type="button" data-i18n="button.openTelegramK" hidden>Open Telegram K</button>
+          <button id="activate" class="primary" type="button" data-i18n="button.startMonitoring">Start monitoring</button>
+          <button id="refresh" class="btn-subtle" type="button" data-i18n="button.refresh">Refresh</button>
+          <button id="settingsToggle" class="btn-subtle icon-btn" type="button" title="Settings" aria-label="Settings" data-i18n-title="button.settings" data-i18n-aria-label="button.settings">⚙</button>
+        </div>
+      </header>
+
+      <p id="action-status" class="action-status" role="status" aria-live="polite" hidden></p>
+
+      <section class="onboarding-note" aria-label="How Telegram monitoring works" data-i18n-aria-label="onboarding.label">
+        <strong data-i18n="onboarding.title">Telegram-first monitoring</strong>
+        <p data-i18n="onboarding.body">Keep Telegram Web open. grpsignal monitors this group locally. Helper adds storage, reports, and AI filters.</p>
+      </section>
+
+      <section id="monitors" class="monitors" aria-live="polite"></section>
+
+      <section class="search-terms">
+        <div class="section-title" data-i18n="search.title">Search Terms</div>
+        <div class="keyword-row">
+          <input id="keyword-input" type="text" placeholder="Enter keywords: word1, word2" aria-label="Search terms" data-i18n-placeholder="search.placeholder" data-i18n-aria-label="search.termsAria">
+          <button id="keyword-apply" type="button" data-i18n="button.save">Save</button>
+          <button id="keyword-clear" class="btn-subtle" type="button" data-i18n="button.clear">Clear</button>
+        </div>
+        <div class="keyword-row">
+          <input id="keyword-negative" type="text" placeholder="Enter excluded words: word1, word2" aria-label="Excluded words" data-i18n-placeholder="search.excludedPlaceholder" data-i18n-aria-label="search.excludedAria">
+        </div>
+        <div class="keyword-options">
+          <label>
+            <span data-i18n="search.match">Match</span>
+            <select id="keyword-match-mode" aria-label="Search term match mode">
+              <option value="any" data-i18n="search.anyTerm">Any term</option>
+              <option value="all" data-i18n="search.allTerms">All terms</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="search.minPrice">Min price</span>
+            <input id="price-min" type="number" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Minimum price" data-i18n-aria-label="search.minPriceAria">
+          </label>
+          <label>
+            <span data-i18n="search.maxPrice">Max price</span>
+            <input id="price-max" type="number" min="0" step="1" inputmode="numeric" placeholder="Any" aria-label="Maximum price" data-i18n-placeholder="search.any" data-i18n-aria-label="search.maxPriceAria">
+          </label>
+        </div>
+        <div class="lookback-row">
+          <label>
+            <span data-i18n="search.scanRecent">Scan recent loaded messages</span>
+            <select id="lookback" aria-label="Scan recent loaded messages" data-i18n-aria-label="search.scanRecent">
+              <option value="0" data-i18n="search.liveOnly">Live only</option>
+              <option value="900000" data-i18n="search.last15">Last 15 minutes</option>
+              <option value="3600000" data-i18n="search.last1h">Last 1 hour</option>
+            </select>
+          </label>
+          <p data-i18n="search.lookbackHelp">Scans recent messages currently loaded in Telegram Web. It does not fetch unloaded chat history.</p>
+        </div>
+        <p id="keyword-status" data-i18n="search.status.default">Add at least one search term to match posts.</p>
+      </section>
+
+      <section class="delivery">
+        <div class="section-title" data-i18n="bot.title">Signal Bot Alerts</div>
+        <div class="connect-row">
+          <div>
+            <div id="connectStatus" class="meta" data-i18n="bot.status.notConnected">Signal bot not connected</div>
+            <p class="bot-help" data-i18n="bot.help">Optional: sends matched alert text through the grpsignal relay to Telegram.</p>
+          </div>
+          <button id="connectTelegram" class="primary bot-action" type="button" data-i18n="button.connectSignalBot">Connect signal bot</button>
+        </div>
+      </section>
+
+      <div id="settingsPanel" class="settings-view" role="dialog" aria-modal="true" aria-label="Settings" data-i18n-aria-label="settings.title" hidden>
+        <div class="settings-header">
+          <h1 data-i18n="settings.title">Settings</h1>
+          <button id="settingsClose" class="btn-subtle icon-btn" type="button" aria-label="Close settings" data-i18n-aria-label="button.closeSettings">✕</button>
+        </div>
+        <section class="settings-section language-settings">
+          <div class="section-title" data-i18n="settings.language.title">Language</div>
+          <p class="billing-help" data-i18n="settings.language.help">Choose the extension language. Stored on this device.</p>
+          <label class="language-row">
+            <span data-i18n="settings.language.label">Extension language</span>
+            <select id="languageSelect" aria-label="Extension language" data-i18n-aria-label="settings.language.label"></select>
+          </label>
+        </section>
+        <section class="settings-section">
+          <div class="section-title" data-i18n="settings.access.title">Access</div>
+          <div id="billingStatus" class="billing-headline" data-i18n="settings.access.free">Extension installed</div>
+          <p id="billingHelp" class="billing-help" data-i18n="settings.access.help">Monitoring uses active grpsignal access in Workspace Helper. Free pilot keys are activated there.</p>
+          <div class="billing-actions" data-license-enforced-only hidden>
+            <button id="refreshBilling" class="btn-subtle" type="button" data-i18n="button.refresh">Refresh</button>
+            <button id="startBillingMonthly" type="button" data-i18n="button.openPricing">Open pricing</button>
+            <button id="startBillingAnnual" type="button" data-i18n="button.openAnnual">Open annual</button>
+          </div>
+          <p class="billing-help" data-license-enforced-only data-i18n="settings.access.generated" hidden>Access keys are generated in your grpsignal account and activated locally in Helper Settings.</p>
+        </section>
+        <section class="settings-section" hidden>
+          <div class="section-title" data-i18n="settings.notifications.title">Notifications</div>
+          <div class="notification-row">
+            <div>
+              <div id="browserNotificationStatus" class="billing-headline" data-i18n="settings.notifications.off">Browser notifications off</div>
+              <p class="billing-help" data-i18n="settings.notifications.help">Extension alerts are off by default. Signal Bot alerts are unchanged.</p>
+            </div>
+            <button id="toggleBrowserAlerts" class="btn-subtle" type="button" data-i18n="button.turnOn">Turn on</button>
+          </div>
+        </section>
+        <section class="settings-section">
+          <div class="section-title" data-i18n="settings.helper.title">Workspace Helper</div>
+          <p class="billing-help" data-i18n="settings.helper.help">Optional local app for saved matches, reports, support diagnostics, and AI filters. Sync stays on this device.</p>
+          <div class="connect-row helper-download-row">
+            <div class="meta" data-i18n="settings.helper.need">Need Helper? Opens grpsignal.com/download.</div>
+            <button id="helperDownload" class="btn-subtle" type="button" data-i18n="button.getHelper">Get Helper on grpsignal.com</button>
+          </div>
+          <div class="connect-row helper-connect-row">
+            <div id="helper-connect-hint" class="meta" data-i18n="settings.helper.connectHint">Click Connect, then Allow.</div>
+            <button id="helperConnect" class="primary" type="button" data-i18n="button.connectHelper">Connect Helper</button>
+          </div>
+          <p id="helper-status" class="billing-help helper-status"></p>
+          <div id="helper-group-list" class="helper-group-list" aria-live="polite"></div>
+          <details class="helper-advanced">
+            <summary data-i18n="settings.helper.advanced">Advanced manual pairing</summary>
+            <div class="owner-row">
+              <input id="helper-token" type="password" placeholder="Pairing token" autocomplete="off" aria-label="Workspace Helper pairing token" data-i18n-placeholder="settings.helper.token" data-i18n-aria-label="settings.helper.tokenAria">
+              <input id="helper-port" type="number" min="1024" max="65535" placeholder="17872" aria-label="Workspace Helper port" data-i18n-aria-label="settings.helper.portAria" style="max-width: 92px;">
+              <button id="helperApply" type="button" data-i18n="button.apply">Apply</button>
+              <button id="helperClear" class="btn-subtle" type="button" data-i18n="button.clear">Clear</button>
+            </div>
+          </details>
+          <details class="helper-advanced">
+            <summary data-i18n="settings.diagnostics.title">Support diagnostics</summary>
+            <p class="diagnostics-help" data-i18n="settings.diagnostics.help">Safe to share with support. It excludes message text, tokens, and keys.</p>
+            <textarea id="diagnostics-output" class="diagnostics-output" readonly rows="8" aria-label="Support diagnostics" data-i18n-aria-label="settings.diagnostics.aria"></textarea>
+            <button id="copyDiagnostics" class="btn-subtle diagnostics-copy" type="button" data-i18n="button.copyDiagnostics">Copy diagnostics</button>
+          </details>
+        </section>
+      </div>
+
+      <section class="audit" data-debug-only hidden>
+        <div class="section-title">Audit</div>
+        <div id="audit"></div>
+      </section>
+
+      <section class="matches panel alert-feed-panel">
+        <div class="section-heading-row">
+          <div class="section-title" data-i18n="matches.title">Recent Matches</div>
+          <button id="clear" type="button" class="btn-link-danger" data-i18n="button.clearDashboard" disabled>Clear dashboard</button>
+        </div>
+        <div id="matches"></div>
+      </section>
+
+      <section class="events" data-debug-only hidden>
+        <div class="section-title">Recent Events</div>
+        <div id="events"></div>
+      </section>
+
+      <footer>
+        <div class="footer-actions">
+          <button id="export" class="btn-subtle" type="button" data-i18n="button.exportReport" data-debug-only hidden>Export Report</button>
+          <button id="retryDelivery" class="btn-subtle" type="button" data-i18n="button.retryDelivery" disabled>Retry Delivery</button>
+        </div>
+        <span id="updated"></span>
+      </footer>
+    </main>
+    <script src="browser-compat.js"></script>
+    <script src="keyword-filter-config.js"></script>
+    <script src="i18n.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

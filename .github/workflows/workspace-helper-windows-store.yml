@@ -1,0 +1,62 @@
+name: Workspace Helper Windows Store package
+
+on:
+  workflow_dispatch:
+
+jobs:
+  package-msix:
+    name: Build MSIX
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/workspace-helper
+    env:
+      VITE_GRPSIGNAL_ENTITLEMENT_PUBLIC_JWK: ${{ secrets.VITE_GRPSIGNAL_ENTITLEMENT_PUBLIC_JWK }}
+      VITE_SUPABASE_FUNCTIONS_URL: https://ycqlbpapfzdynjlcwuye.functions.supabase.co
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.20.2
+          cache: npm
+          cache-dependency-path: apps/workspace-helper/package-lock.json
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up WinApp CLI
+        uses: microsoft/setup-WinAppCli@v0.1
+
+      - name: Validate entitlement verifier key
+        run: node ./tools/check-entitlement-env.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Store MSIX
+        run: npm run store:pack:windows-msix
+
+      - name: Create local test-signed MSIX
+        shell: pwsh
+        run: ./tools/sign-msix-for-local-test.ps1
+
+      - name: Upload MSIX package
+        uses: actions/upload-artifact@v4
+        with:
+          name: grpsignal-windows-store-msix
+          path: apps/workspace-helper/store-package/*.msix
+          if-no-files-found: error
+
+      - name: Upload local test-signed MSIX package
+        uses: actions/upload-artifact@v4
+        with:
+          name: grpsignal-windows-local-test-msix
+          path: |
+            apps/workspace-helper/store-package-local-test/*.msix
+            apps/workspace-helper/store-package-local-test/*.cer
+            apps/workspace-helper/store-package-local-test/*.txt
+          if-no-files-found: error

@@ -1,0 +1,35 @@
+{
+  "name": "groupsignal-workspace-helper",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "check:node": "node ./tools/use-node20.cjs",
+    "dev": "node ./tools/use-node20.cjs vite",
+    "build": "node ./tools/use-node20.cjs npm run build:inner",
+    "build:inner": "node ./tools/check-entitlement-env.mjs && tsc && vite build",
+    "test:deep-link": "node ./tools/deep-link-selftest.mjs",
+    "preview": "node ./tools/use-node20.cjs vite preview",
+    "store:stage:windows-msix": "node ./tools/stage-windows-msix.mjs",
+    "store:pack:windows-msix": "npm run tauri -- build --no-bundle && npm run store:stage:windows-msix && winapp pack .\\store-dist && node ./tools/collect-windows-msix.mjs",
+    "store:sign-test:windows-msix": "powershell -ExecutionPolicy Bypass -File ./tools/sign-msix-for-local-test.ps1",
+    "tauri": "node ./tools/use-node20.cjs tauri"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.1.1",
+    "@tauri-apps/plugin-deep-link": "^2.4.9",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.1.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "~5.6.3",
+    "vite": "^6.0.3"
+  }
+}

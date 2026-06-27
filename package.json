@@ -1,0 +1,15 @@
+{
+  "name": "grpsignal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Clean grpsignal workspace for the website, Chrome extension, and Workspace Helper.",
+  "scripts": {
+    "website:dev": "npm --prefix website run dev",
+    "website:build": "npm --prefix website run build",
+    "helper:dev": "npm --prefix apps/workspace-helper run tauri -- dev",
+    "helper:build": "npm --prefix apps/workspace-helper run build",
+    "helper:test:deep-link": "npm --prefix apps/workspace-helper run test:deep-link",
+    "extension:check": "node extensions/telegram-monitor/tools/preflight.js --skip-report",
+    "extension:package:chrome": "node tools/package-chrome-web-store.js telegram"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "grpsignal Telegram Monitor"
+  },
+  "extensionShortName": {
+    "message": "grpsignal"
+  },
+  "extensionDescription": {
+    "message": "本地监控选定的 Telegram Web 群组，支持可选 Helper 同步和用户控制的提醒。"
+  }
+}
