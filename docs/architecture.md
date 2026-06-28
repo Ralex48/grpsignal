@@ -123,7 +123,6 @@ does not upload raw monitored content to grpsignal servers by default.
 | Website to Helper | `grpsignal://activate?ticket=...` and localhost activation handoff when Helper is already running. | Ticket is short-lived and contains no entitlement data. |
 | Extension to Helper | Pairing, source status, commands, matched observations, monitoring status. | Helper binds to `127.0.0.1`, requires pairing, and restricts extension origins. |
 | Helper to Supabase | Ticket redemption, manual key activation, license status refresh, AI credit status. | Activation tokens and keys are stored hashed server-side; responses are signed. |
-| Cloudflare Email Routing to inbox | Domain support/contact mail. | Cloudflare forwards mail; inbox spam filtering is separate from routing success. |
 
 ## Deployment Notes
 

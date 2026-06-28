@@ -81,12 +81,8 @@ Launch acceptance:
 ```text
 hello@grpsignal.com forwards successfully
 support@grpsignal.com forwards successfully
-Cloudflare activity log shows forwarded mail
-the destination inbox is checked for Spam/Promotions filtering
+support/contact aliases are documented for production use
 ```
-
-Forwarding success in Cloudflare does not guarantee Inbox placement. Gmail or
-another destination mailbox can still classify forwarded marketing mail as spam.
 
 ## Google OAuth
 
