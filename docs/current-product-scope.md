@@ -12,6 +12,8 @@ access through their grpsignal account.
 - Workspace Helper as the local desktop app for configuration, source history,
   reports, pairing, signed entitlement storage, and optional AI Review.
 - Website account access for pilot, paid, and lifetime entitlements.
+- Cloudflare-hosted public website and domain email routing for `grpsignal.com`.
+- Supabase Auth sign-in through Google OAuth and magic links.
 - One-click Helper activation from the website with `grpsignal://activate`.
 - Local-first reports and exports.
 - Manual license-key activation as a fallback support path.
@@ -33,7 +35,7 @@ This repository contains the current implementation and supporting release docs:
 - `website/supabase/` for database schema, migrations, and Edge Functions.
 - `extensions/telegram-monitor/` for the Chrome extension.
 - `apps/workspace-helper/` for the Tauri desktop Helper.
-- `docs/` for current release, packaging, activation, and architecture notes.
+- `docs/` for current release, packaging, activation, deployment, and architecture notes.
 
 Internal planning drafts, unshipped product research, generated installers,
 local reports, and private evidence captures should stay out of the public

@@ -52,3 +52,53 @@ https://grpsignal.com/auth/callback/
 
 Keep local-only callback URLs such as `http://127.0.0.1:3000/auth/callback/`
 only for testing on the same Mac that is running the dev server.
+
+## Cloudflare Deployment
+
+The website is a static Next.js export and should be deployed to Cloudflare
+Pages behind the `grpsignal.com` domain.
+
+Launch acceptance:
+
+```text
+Cloudflare Pages serves the exported website
+grpsignal.com and www redirect/resolve as intended
+website/public/_headers is applied in production
+HTTPS and HSTS are active
+privacy, support, pricing, download, login, and account URLs load on the public domain
+```
+
+Cloudflare owns edge delivery and DNS only. Supabase remains the account,
+database, and entitlement backend.
+
+## Domain Email
+
+Cloudflare Email Routing should forward production support/contact aliases to
+the owner's inbox.
+
+Launch acceptance:
+
+```text
+hello@grpsignal.com forwards successfully
+support@grpsignal.com forwards successfully
+Cloudflare activity log shows forwarded mail
+the destination inbox is checked for Spam/Promotions filtering
+```
+
+Forwarding success in Cloudflare does not guarantee Inbox placement. Gmail or
+another destination mailbox can still classify forwarded marketing mail as spam.
+
+## Google OAuth
+
+The production Supabase Auth Google provider should use the verified Google
+Cloud OAuth app for the `grpsignal.com` sign-in flow.
+
+Launch acceptance:
+
+```text
+Google OAuth brand verification is approved
+Supabase Google provider uses the production OAuth client
+Authorized redirect URIs include the Supabase callback URL
+Website sign-in redirects users back to https://grpsignal.com/auth/callback/
+Magic-link sign-in remains available as fallback
+```

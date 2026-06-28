@@ -2,7 +2,7 @@
 
 grpsignal helps people monitor noisy local Telegram groups without sitting in chat all day. It turns selected Telegram Web groups into a focused local workflow: choose groups, define search and exclusion rules, review only relevant matches, keep reports on the device, and activate desktop access from the website in one click.
 
-The project combines a browser extension, a local desktop companion app, and a Supabase-backed website. The extension watches user-selected Telegram Web groups, the Workspace Helper owns local state and reports, and the website manages account access, licensing, and device activation.
+The project combines a browser extension, a local desktop companion app, a Cloudflare-hosted website, and a Supabase-backed account and entitlement system. The extension watches user-selected Telegram Web groups, the Workspace Helper owns local state and reports, and the website manages account access, licensing, and device activation.
 
 ## Problem
 
@@ -22,7 +22,9 @@ grpsignal is built for that real-world workflow:
 ```mermaid
 flowchart LR
   User["User"] --> Website["grpsignal.com account"]
+  Cloudflare["Cloudflare Pages / DNS"] --> Website
   Website --> Ticket["One-time activation ticket"]
+  Website --> Auth["Supabase Auth<br/>Google OAuth + magic links"]
   Ticket --> DeepLink["grpsignal://activate"]
   DeepLink --> Helper["Workspace Helper"]
   Helper --> Supabase["Supabase Edge Functions"]
@@ -54,13 +56,17 @@ flowchart LR
 - Per-group keyword scopes, excluded words, price parsing, and backpressure limits for noisy chats.
 - Localhost API with pairing token and extension-origin CORS controls.
 - Supabase Edge Functions and forward-only migrations for account/license workflows.
+- Cloudflare Pages static hosting, DNS, security headers, and domain email routing for `grpsignal.com`.
+- Supabase Auth with Google OAuth and magic-link sign-in for account access.
 - Windows MSIX packaging path for Microsoft Store submission and local test signing.
 - Optional AI-assisted review that can use user-managed provider keys or managed credits.
 
 ## Tech Stack
 
 - Frontend website: Next.js, React, TypeScript.
-- Backend/account: Supabase Auth, Postgres, Edge Functions.
+- Hosting/domain: Cloudflare Pages, DNS, and Email Routing.
+- Auth/account: Supabase Auth with Google OAuth and magic links.
+- Backend/entitlement: Supabase Postgres and Edge Functions.
 - Desktop app: Tauri 2, Rust, React, TypeScript, Vite.
 - Browser extension: Chrome Manifest V3, plain JavaScript, localized UI.
 - Packaging: Chrome Web Store zip packaging, Tauri bundles, Windows MSIX workflow.
@@ -69,15 +75,25 @@ flowchart LR
 ## Access And Activation Flow
 
 1. User signs in on `grpsignal.com`.
-2. Website checks whether the account has pilot, paid, or lifetime access.
-3. Website creates a short-lived one-time activation ticket.
-4. Browser opens `grpsignal://activate?ticket=...`.
-5. Workspace Helper redeems the ticket with Supabase, sending `device_id` and `device_name`.
-6. Supabase returns a signed entitlement.
-7. Helper stores the entitlement locally and shows active access.
-8. The Chrome extension asks Helper whether monitoring is allowed.
+2. Supabase Auth confirms the account through Google OAuth or a magic link.
+3. Website checks whether the account has pilot, paid, or lifetime access.
+4. Website creates a short-lived one-time activation ticket.
+5. Browser opens `grpsignal://activate?ticket=...`.
+6. Workspace Helper redeems the ticket with Supabase, sending `device_id` and `device_name`.
+7. Supabase returns a signed entitlement.
+8. Helper stores the entitlement locally and shows active access.
+9. The Chrome extension asks Helper whether monitoring is allowed.
 
 Manual license-key activation remains available as a fallback.
+
+## Deployment Architecture
+
+- The website is a static Next.js export deployed behind Cloudflare Pages and DNS.
+- `website/public/_headers` defines production security headers for the Cloudflare-hosted site.
+- Cloudflare Email Routing handles domain aliases such as support/contact mail for `grpsignal.com`.
+- Supabase hosts Auth, Postgres, Edge Functions, signed entitlement creation, activation tickets, and payment webhook handling.
+- Google OAuth brand verification supports the production Google sign-in path.
+- GitHub Actions builds the Windows MSIX package; generated installers and checksums stay out of git.
 
 ## Local Development
 
@@ -134,6 +150,7 @@ The Helper build intentionally fails if the entitlement public JWK is missing.
 ## Documentation
 
 - [Current product scope](docs/current-product-scope.md)
+- [Architecture](docs/architecture.md)
 - [Telegram monitoring pipeline](docs/telegram-monitoring-pipeline.md)
 - [Workspace Helper activation automation](docs/workspace-helper-activation-automation.md)
 - [Chrome Web Store packaging](docs/chrome-web-store-packaging.md)
