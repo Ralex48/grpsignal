@@ -10,6 +10,9 @@
     "helper:build": "npm --prefix apps/workspace-helper run build",
     "helper:test:deep-link": "npm --prefix apps/workspace-helper run test:deep-link",
     "extension:check": "node extensions/telegram-monitor/tools/preflight.js --skip-report",
-    "extension:package:chrome": "node tools/package-chrome-web-store.js telegram"
+    "extension:package:chrome": "node tools/package-chrome-web-store.js telegram",
+    "extension:package:firefox": "node tools/package-firefox-add-ons.js telegram",
+    "package:firefox-add-ons": "node tools/package-firefox-add-ons.js",
+    "package:firefox-add-ons:telegram": "node tools/package-firefox-add-ons.js telegram"
   }
 }
