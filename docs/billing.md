@@ -5,18 +5,18 @@ grpsignal app access is account-based:
 - Users sign in at `grpsignal.com`, choose free pilot, monthly, annual, lifetime, or future AI credits paths, then generate a one-time grpsignal access key.
 - Access keys are stored in Supabase only as hashes.
 - The Workspace Helper activates an access key for one local device and stores an activation token plus a signed entitlement.
-- Browser extensions ask the local Helper whether monitoring is allowed; they no longer create anonymous billing identities or local trial clocks.
+- Browser extensions can monitor Telegram locally and do not create anonymous billing identities, local trial clocks, license keys, or entitlements.
 - AI Review is a separate capability in the signed limits model and may remain disabled until the feature is ready.
 
 ## Runtime Gate
 
-The Helper is the local source of truth for extensions. A successful online activation or refresh returns:
+The Helper is the local source of truth for Helper-backed reports, sync, AI Review, and device activation. A successful online activation or refresh returns:
 
 - `activationToken`: a per-device token used for future access status checks.
 - `signedEntitlement`: an ES256 signed payload with `state`, `accessPath`, `limits`, `refreshAfter`, `offlineUntil`, and optional `pilotEndsAt` / `expiresAt`.
 - `offlineUntil`: the latest time the cached entitlement may be trusted without another online check.
 
-The browser extension is free to install, but monitoring is allowed by the local Helper only when the signed entitlement is active. Free pilot access uses the existing `free` / `free_sandbox` path, has `pilot_ends_at`, and resolves to `upgrade_required` after expiry. When access expires, new monitoring/source-status ingestion pauses, while saved local reports remain viewable/exportable.
+The Chrome extension `0.0.4` can monitor Telegram locally without Helper. Helper-backed features require an active signed entitlement. Free pilot access uses the existing `free` / `free_sandbox` path, has `pilot_ends_at`, and resolves to `upgrade_required` after expiry. When Helper access expires, Helper-backed sync and source-history ingestion pause, while saved local reports remain viewable/exportable.
 
 Signed limits should expose capabilities rather than pricing assumptions:
 
@@ -67,7 +67,7 @@ Frontend callbacks never grant entitlement. They can only call authenticated ser
 - Rotate access key revokes existing device activations immediately.
 - Revoke device clears only that activation.
 - Locking access makes future status checks fail and causes cached entitlements to expire at their signed `offlineUntil`.
-- Browser extensions should rely on Helper-signed access state instead of local trial clocks or install-only billing state.
+- Helper-backed features should rely on Helper-signed access state instead of local trial clocks or install-only billing state.
 
 ## Manual Support SQL
 

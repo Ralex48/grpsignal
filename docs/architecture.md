@@ -54,8 +54,8 @@ flowchart TB
 | Supabase Auth | User identity through Google OAuth and magic links. | Google OAuth brand verification supports the production sign-in path. |
 | Supabase Edge Functions | Activation tickets, license activation, license status refresh, device revocation, PayPal capture/webhooks, and signed entitlement payloads. | Functions use service-role access and never expose service keys to the browser or extension. |
 | Supabase Postgres | Accounts, requests, licenses, activation records, payment events, AI credit state, and hashed ticket/key/token records. | Random secrets are stored hashed where possible. |
-| Workspace Helper | Local dashboard, settings, reports, source history, pairing, entitlement verification, deep-link redemption, and optional AI Review settings. | Helper is the local source of truth for whether monitoring is allowed. |
-| Chrome extension | Telegram Web observation, lightweight matching, popup controls, and Helper sync. | The extension asks Helper for access status and does not handle licensing itself. |
+| Workspace Helper | Local dashboard, settings, reports, source history, pairing, entitlement verification, deep-link redemption, and optional AI Review settings. | Helper is the local source of truth for Helper-backed reports, sync, AI Review, and device activation. |
+| Chrome extension | Telegram Web observation, lightweight matching, popup controls, and optional Helper sync. | The extension can monitor locally without Helper and does not handle license keys or entitlements. |
 
 ## Activation Flow
 
@@ -104,12 +104,13 @@ sequenceDiagram
 
   User->>Extension: Choose groups and filters
   Telegram->>Extension: Render group messages
-  Extension->>Helper: Ask whether monitoring is allowed
-  Helper-->>Extension: Return local signed entitlement status
   Extension->>Extension: Apply group filters, exclusions, and price checks
-  Extension->>Helper: Send eligible observations
-  Helper->>Store: Deduplicate and store local history
-  Helper-->>User: Show reports, exports, and optional AI Review
+  Extension->>Extension: Store lightweight local monitoring state
+  opt Helper paired
+    Extension->>Helper: Sync eligible observations and source status
+    Helper->>Store: Deduplicate and store local history
+    Helper-->>User: Show reports, exports, and optional AI Review
+  end
 ```
 
 The extension only observes Telegram Web pages the user opens and configures. It

@@ -293,7 +293,7 @@
         </button>
         <button class="step" type="button" role="tab" aria-selected="false" data-step="6">
           <span class="step-number">Step 7</span>
-          <span class="step-title">Extension asks Helper</span>
+          <span class="step-title">Extension syncs optionally</span>
         </button>
       </div>
 
@@ -385,11 +385,11 @@
         request: "Signed entitlement -> local config storage -> Settings shows active access."
       },
       {
-        title: "Extension asks Helper",
-        copy: "The Telegram browser extension keeps using Helper as the licensing source of truth.",
+        title: "Extension syncs optionally",
+        copy: "The Telegram browser extension can monitor locally. When Helper is paired, it syncs status and eligible matches to Helper-backed reports.",
         actor: "Browser extension",
-        rule: "The extension never handles licensing itself.",
-        request: "Extension calls Helper local API to ask whether monitoring is allowed."
+        rule: "The extension never handles license keys or signed entitlements.",
+        request: "Extension posts source status and eligible observations to Helper's localhost API."
       }
     ];
 

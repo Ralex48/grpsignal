@@ -296,16 +296,20 @@ function assertExtensionChannelBranding() {
     throw new Error("Telegram popup must render the packaged grpsignal PNG without the old Signal S.");
   }
   if (!telegramHtml.includes("Access") ||
-    !telegramHtml.includes("Extension installed") ||
+    !telegramHtml.includes("Local monitoring ready") ||
     !telegramHtml.includes("data-license-enforced-only") ||
     !telegramHtml.includes("billingStatus") ||
+    !telegramHtml.includes("Monitor Telegram locally with this extension.") ||
     !telegramBackground.includes('const LICENSE_RELEASE_MODE = "free"') ||
     !telegramBackground.includes('return LICENSE_RELEASE_MODE === "licensed"') ||
+    !telegramBackground.includes("function helperAccessCanBlockMonitoring()") ||
+    !telegramBackground.includes("function extensionLocalMonitoringAllowed()") ||
+    !telegramBackground.includes("if (extensionLocalMonitoringAllowed()) return false;") ||
     !telegramBackground.includes("isFreeReleaseBillingState") ||
     !telegramPopup.includes("billingLicenseEnforced") ||
-    !telegramPopup.includes("helperMonitoringBlock") ||
-    !telegramHtml.includes("Monitoring uses active grpsignal access in Workspace Helper.")) {
-    throw new Error("Telegram popup must ship a free extension with Helper-owned monitoring access checks.");
+    !telegramPopup.includes("helperAccessCanBlockMonitoring") ||
+    !telegramPopup.includes("helperMonitoringBlock")) {
+    throw new Error("Telegram popup must ship local monitoring with optional Helper-backed sync and activation.");
   }
   if (!(telegramPopup.includes("Pilot access ended. Open grpsignal account to upgrade.") ||
       telegramPopup.includes('t("block.pilotEnded")')) ||
@@ -314,7 +318,7 @@ function assertExtensionChannelBranding() {
     !telegramBackground.includes("helperAccessBlocksMonitoring") ||
     !telegramBackground.includes("helperAccessTimestampExpired(access.pilotEndsAt)") ||
     !telegramBackground.includes("helperAccessTimestampExpired(access.offlineUntil)")) {
-    throw new Error("Telegram extension must surface Helper access failures before starting monitoring.");
+    throw new Error("Telegram extension must preserve Helper access failure handling for licensed modes.");
   }
   if (!helperServer.includes("helper_access_status_from_license") ||
     !helperServer.includes("\"licenseRequired\": true") ||
@@ -322,7 +326,7 @@ function assertExtensionChannelBranding() {
     !helperServer.includes("\"exports\": true") ||
     !helperSettings.includes("Activate your free pilot or paid license") ||
     !helperSettings.includes("Managed AI Reviews use your AI credits or provider keys.")) {
-    throw new Error("Workspace Helper must gate monitoring on signed grpsignal access while keeping reports/export capability visible.");
+    throw new Error("Workspace Helper must gate Helper-backed reports and sync on signed grpsignal access while keeping reports/export capability visible.");
   }
   if (!telegramHtml.includes("keyword-negative") ||
     !telegramPopup.includes("grpsignal_telegram_monitor_keyword_negative_words") ||

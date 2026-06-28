@@ -6,9 +6,10 @@ This document describes the current runtime flow for Telegram Web monitoring.
 flowchart LR
   User["User chooses groups and filters"] --> Extension["Chrome extension"]
   Telegram["Telegram Web"] --> Extension
-  Extension --> HelperApi["Workspace Helper localhost API"]
+  Extension --> ExtensionState["Extension local monitoring state"]
+  Extension -. "optional sync" .-> HelperApi["Workspace Helper localhost API"]
   HelperApi --> Helper["Workspace Helper"]
-  Helper --> Access["Signed entitlement check"]
+  Helper --> Access["Signed entitlement for Helper-backed features"]
   Helper --> History["Local source history"]
   History --> Reports["Local reports and exports"]
   History --> AiReview["Optional AI Review"]
@@ -21,9 +22,12 @@ flowchart LR
 1. The user opens Telegram Web and chooses which groups to monitor.
 2. The extension applies group-specific keywords, excluded words, match mode,
    and price filters.
-3. The extension asks Workspace Helper whether monitoring is allowed.
-4. Helper verifies its signed local entitlement and online refresh state.
-5. Matching Telegram observations are sent to Helper through the localhost API.
+3. The extension stores lightweight local monitoring state and can run without
+   Workspace Helper.
+4. If Helper is paired, matching Telegram observations and source status are
+   sent to Helper through the localhost API.
+5. Helper verifies signed local entitlement before enabling Helper-backed
+   reports, sync, AI Review, and device activation.
 6. Helper deduplicates and stores source history locally.
 7. Reports and exports are generated from local source history.
 8. Optional AI Review can classify or summarize saved matches using configured
@@ -31,8 +35,9 @@ flowchart LR
 
 ## Access Control
 
-The extension does not own licensing. It sends monitoring status and candidate
-matches only after Helper says the device is allowed to monitor.
+The extension does not own licensing. Telegram monitoring remains local to the
+extension in the free release. Helper-backed sync, reports, AI Review, and
+device activation require Helper's signed entitlement state.
 
 Helper access can be activated in two ways:
 
@@ -49,8 +54,9 @@ Helper access can be activated in two ways:
 
 ## Extension And Helper Responsibilities
 
-The extension observes Telegram Web, applies lightweight filters, and forwards
-eligible observations to Helper. Helper owns local storage, reports, access
-state, pairing, AI Review configuration, and device activation.
+The extension observes Telegram Web, applies lightweight filters, and keeps the
+minimum local state needed for monitoring. When paired, it forwards eligible
+observations to Helper. Helper owns local report storage, access state, pairing,
+AI Review configuration, and device activation.
 
 grpsignal is not affiliated with Telegram.

@@ -1359,7 +1359,14 @@ function billingActive(billing = {}) {
   return billing.active === true || billing.entitlement?.active === true;
 }
 
-function helperMonitoringBlock(helper = {}) {
+function helperAccessCanBlockMonitoring(billing = lastState?.billing || {}) {
+  return billingLicenseEnforced(billing);
+}
+
+function helperMonitoringBlock(helper = {}, billing = lastState?.billing || {}) {
+  if (!helperAccessCanBlockMonitoring(billing)) {
+    return { blocked: false, message: "", button: "" };
+  }
   const paired = Boolean(helper.enabled && helper.token);
   if (!paired) {
     return {
@@ -1443,7 +1450,7 @@ function renderBilling(state = {}) {
   const owner = billing.owner === true || status === "owner";
   const active = billingActive(billing);
   const enforced = billingLicenseEnforced(billing);
-  const showHelperAccess = Boolean(helper.enabled || helper.token || helper.helper_access);
+  const showHelperAccess = enforced && Boolean(helper.enabled || helper.token || helper.helper_access);
   billingStatusEl.textContent = (showHelperAccess ? helperAccessHeadline(helper) : billingHeadline(billing)) +
     (enforced && billing.last_error ? ` (error ${billing.last_error})` : "");
   if (billingHelpEl) {
@@ -1462,7 +1469,7 @@ function renderBilling(state = {}) {
     startBillingAnnualBtn.textContent = active && !owner ? t("button.annual") : t("button.openAnnual");
   }
   if (activateBtn) {
-    const helperBlock = helperMonitoringBlock(state.helper || lastState?.helper || {});
+    const helperBlock = helperMonitoringBlock(state.helper || lastState?.helper || {}, billing);
     if (helperBlock.blocked && activateBtn.dataset.active !== "true") return;
     if (!enforced || active) {
       activateBtn.disabled = false;
@@ -1613,7 +1620,7 @@ function updateActivateButton(monitors = []) {
     : monitors.find((monitor) => monitor.tab_id === activeTabId);
   const activeStatus = activeMonitor ? effectiveStatus(activeMonitor, Date.now()) : null;
   const shouldReattach = activeStatus === "silent";
-  const helperBlock = helperMonitoringBlock(lastState?.helper || {});
+  const helperBlock = helperMonitoringBlock(lastState?.helper || {}, lastState?.billing || {});
   const needsTelegramK = !activeMonitor && !isTelegramKUrl(activeTelegramUrl());
   const helperSetupAction = helperBlock.blocked && helperBlock.action === "helper_setup";
   if (openTelegramKBtn) {
@@ -1815,10 +1822,10 @@ async function activateCurrentChat() {
     setActionStatus(activationNotice, false);
     return;
   }
-  if (!shouldDeactivate) {
+  if (!shouldDeactivate && helperAccessCanBlockMonitoring(billing)) {
     const accessCheck = await request({ type: "grpsignal_telegram_monitor_helper_access_check" });
     if (accessCheck?.state) render(accessCheck.state);
-    const helperBlock = helperMonitoringBlock(accessCheck?.state?.helper || lastState?.helper || {});
+    const helperBlock = helperMonitoringBlock(accessCheck?.state?.helper || lastState?.helper || {}, accessCheck?.state?.billing || billing);
     if (helperBlock.blocked) {
       activationNotice = helperBlock.message;
       setActionStatus(activationNotice, true);
@@ -2156,8 +2163,8 @@ function renderHelperPairing(helper = {}) {
       helperStatusEl.textContent = t("helper.status.attention");
       helperStatusEl.title = helper.last_push_error || t("helper.status.runningTitle");
       helperStatusEl.dataset.state = "error";
-    } else if (helperAccessRequired) {
-      const helperBlock = helperMonitoringBlock(helper);
+    } else if (helperAccessRequired && helperAccessCanBlockMonitoring(lastState?.billing || {})) {
+      const helperBlock = helperMonitoringBlock(helper, lastState?.billing || {});
       helperStatusEl.textContent = helperBlock.message;
       helperStatusEl.title = t("helper.status.reportsRemain");
       helperStatusEl.dataset.state = "warning";

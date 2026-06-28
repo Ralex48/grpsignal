@@ -49,7 +49,7 @@ sequenceDiagram
 - Helper sends `device_id` and `device_name` when redeeming a ticket.
 - Supabase returns the same signed entitlement shape used by the existing
   license activation flow.
-- The browser extension does not handle licensing. It continues to ask Helper
-  whether monitoring is allowed.
+- The browser extension does not handle licensing. Extension-only Telegram
+  monitoring stays local and free; Helper-backed sync, reports, AI Review, and
+  device access use Helper's signed entitlement.
 - Manual key activation remains in Helper for fallback and support cases.
-

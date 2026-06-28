@@ -3,27 +3,27 @@
 ## Extension
 
 - Name: grpsignal Telegram Monitor
-- One-line summary: Monitor selected Telegram Web groups locally with grpsignal Workspace Helper.
+- One-line summary: Monitor selected Telegram Web groups locally with optional grpsignal Workspace Helper sync.
 - Category recommendation: Productivity
 - Chrome-first target: Yes. Firefox and other browsers are not part of the first public upload.
 
 ## Short Description
 
-Monitor selected Telegram Web groups, filter noisy posts, and save useful matches locally with grpsignal Workspace Helper.
+Monitor selected Telegram Web groups locally, filter noisy posts, and optionally sync useful matches to grpsignal Workspace Helper.
 
 ## Full Description
 
 grpsignal Telegram Monitor helps users keep up with high-volume Telegram Web groups without reading every message manually.
 
-Choose a Telegram Web group, add keywords and exclusions, and start monitoring from the extension popup. Matching posts can be synced to the local grpsignal Workspace Helper for saved history, reports, diagnostics, and AI-assisted review.
+Choose a Telegram Web group, add keywords and exclusions, and start monitoring from the extension popup. Matching runs in the browser. Users who install the local grpsignal Workspace Helper can also save history, sync groups, generate reports, run diagnostics, and use AI-assisted review.
 
-The extension is built for local-first workflows: Telegram message matching runs in the user's browser, Helper stores workspace data on the user's device, and account/licensing state is checked through Helper instead of inside the extension.
+The extension is built for local-first workflows: Telegram message matching runs in the user's browser, Helper stores workspace data on the user's device when connected, and account/licensing state for Helper-backed features is checked through Helper instead of inside the extension.
 
 grpsignal is not affiliated with Telegram.
 
 ## Single Purpose
 
-Connect user-selected Telegram Web groups to local grpsignal monitoring and Workspace Helper sync.
+Monitor user-selected Telegram Web groups locally, with optional Workspace Helper sync.
 
 ## Permission Justifications
 
@@ -32,12 +32,12 @@ Connect user-selected Telegram Web groups to local grpsignal monitoring and Work
 - `activeTab`: Reads the current Telegram Web tab only after the user opens the popup and starts monitoring.
 - `scripting`: Reattaches or wakes the content script on Telegram Web after extension reloads, browser restarts, or Helper commands.
 - `notifications`: Enables optional local browser notifications for matches when the user turns them on.
-- `alarms`: Runs periodic local Helper heartbeat and status checks.
+- `alarms`: Runs periodic local checks for monitored tabs and optional Helper heartbeat/status.
 
 ## Host Permission Justifications
 
 - `https://web.telegram.org/*`: Required to monitor Telegram Web groups selected by the user.
-- `http://127.0.0.1:17872/*` through `http://127.0.0.1:17876/*`: Required to discover and pair with grpsignal Workspace Helper on the default localhost port and finite fallback range.
+- `http://127.0.0.1:17872/*` through `http://127.0.0.1:17876/*`: Required only when the user chooses to discover and pair with grpsignal Workspace Helper on the default localhost port and finite fallback range.
 
 No `<all_urls>` permission is used.
 grpsignal website/account/download links open in a normal browser tab and do not require host permission.
@@ -55,7 +55,7 @@ grpsignal website/account/download links open in a normal browser tab and do not
 
 - User content: Telegram Web message text may be read locally to match user keywords.
 - Local storage: Keywords, excluded words, monitored group state, local matches, pairing state, and diagnostics are stored in browser storage.
-- Local Helper: The extension can send matched rows and monitor health metadata to `127.0.0.1` for local history, reports, and diagnostics.
+- Local Helper: If the user connects Helper, the extension can send matched rows and monitor health metadata to `127.0.0.1` for local history, reports, AI-assisted review, and diagnostics.
 - Support diagnostics: The popup can copy safe status fields such as extension version, Helper state, port, current-tab support, and sanitized last error. It excludes message text, tokens, and keys.
 - Account/payment data: Not collected by this extension for monitoring.
 
@@ -89,7 +89,7 @@ Verify current Chrome Web Store dashboard screenshot size and count requirements
 
 - Telegram Web must stay open in the browser for live local monitoring.
 - Recent-message scan only checks messages currently loaded in Telegram Web; it does not fetch unloaded history.
-- Saved history, reports, diagnostics, and AI review require grpsignal Workspace Helper.
+- Saved history, reports, diagnostics, AI review, workspace sync, and one-click device activation require grpsignal Workspace Helper.
 
 ## Submission Notes
 

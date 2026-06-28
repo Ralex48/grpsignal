@@ -594,6 +594,14 @@ function licenseEnforcementEnabled() {
   return LICENSE_RELEASE_MODE === "licensed";
 }
 
+function helperAccessCanBlockMonitoring() {
+  return licenseEnforcementEnabled();
+}
+
+function extensionLocalMonitoringAllowed() {
+  return !helperAccessCanBlockMonitoring();
+}
+
 function freeReleaseEntitlement() {
   return {
     active: true,
@@ -966,8 +974,8 @@ async function setBrowserNotificationsEnabled(enabled) {
 
 // --- Workspace Helper (local desktop companion) status push ---------------
 // Status reporting to the localhost helper app. Temporary transport failures
-// are recorded without clearing pairing; explicit Helper access denial pauses
-// monitoring and local alert delivery.
+// are recorded without clearing pairing; licensed-release Helper access denial
+// pauses monitoring and local alert delivery.
 
 const helperPushLog = {};
 const HELPER_KEYWORD_WORDS_KEY = "grpsignal_telegram_monitor_keyword_custom_words";
@@ -2042,15 +2050,16 @@ function applyHelperAccessResponse(data, atIso = new Date().toISOString()) {
     ? atIso
     : state.helper.last_access_required_at || null;
   state.helper.last_license_required_at = state.helper.last_access_required_at;
-  state.helper.monitoring_paused_for_access_at = accessRequired
+  state.helper.monitoring_paused_for_access_at = accessRequired && helperAccessCanBlockMonitoring()
     ? atIso
     : null;
-  if (accessRequired) {
+  if (accessRequired && helperAccessCanBlockMonitoring()) {
     void pauseMonitoringForHelperAccess(helperAccess);
   }
 }
 
 function helperAccessBlocksMonitoring() {
+  if (extensionLocalMonitoringAllowed()) return false;
   const access = state.helper?.helper_access || {};
   return state.helper?.helper_access_required === true ||
     state.helper?.app_license_required === true ||
@@ -2071,7 +2080,7 @@ function helperAccessBlockMessage(access = state.helper?.helper_access) {
     (access?.state === "free_sandbox" && helperAccessTimestampExpired(access?.pilotEndsAt))) {
     return "Pilot access ended. Open grpsignal account to upgrade.";
   }
-  return String(access?.message || "grpsignal access is required for monitoring.");
+  return String(access?.message || "grpsignal access is required for Helper-backed monitoring.");
 }
 
 async function pauseMonitoringForHelperAccess(access = state.helper?.helper_access) {

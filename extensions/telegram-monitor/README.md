@@ -4,9 +4,10 @@ Chrome extension for monitoring selected Telegram Web groups as part of the
 grpsignal local workflow.
 
 The extension runs in the user's browser, observes only Telegram Web groups the
-user explicitly starts, applies local keyword/exclusion/price filters, and sends
-match/status data to Workspace Helper over localhost. Licensing stays outside
-the extension: the extension asks Helper whether monitoring is allowed.
+user explicitly starts, and applies local keyword/exclusion/price filters. It
+can monitor locally without Workspace Helper. When Helper is paired, the
+extension can also sync match/status data to Helper over localhost for saved
+reports, workspace state, AI review, and device activation.
 
 ## What It Solves
 
@@ -29,7 +30,8 @@ flowchart LR
   Telegram["Telegram Web group"] --> ContentScript["Content script"]
   Popup["Extension popup"] --> Background["Background service worker"]
   ContentScript --> Background
-  Background --> Helper["Workspace Helper localhost API"]
+  Background --> LocalState["Extension local state"]
+  Background -. optional sync .-> Helper["Workspace Helper localhost API"]
   Helper --> Reports["Local reports and workspace state"]
   Helper --> Access["Signed local entitlement"]
 ```
@@ -40,11 +42,12 @@ flowchart LR
 - Start and stop monitoring per selected group.
 - Apply per-group keywords, excluded words, and price filters.
 - Deduplicate already-seen Telegram messages.
-- Report monitor health, matches, and errors to Workspace Helper.
-- Display Helper pairing and monitoring status in the popup.
+- Store lightweight local monitor state in the extension.
+- Optionally report monitor health, matches, and errors to Workspace Helper.
+- Display local monitoring plus optional Helper pairing status in the popup.
 
 The extension does not store license keys, sign entitlements, or decide paid
-access by itself.
+Helper access by itself.
 
 ## Local Install
 
@@ -72,16 +75,17 @@ npm run extension:package:chrome
 Useful manual checks:
 
 - Load the unpacked extension without manifest errors.
-- Pair the extension with Workspace Helper.
 - Start monitoring one Telegram Web group.
-- Confirm a matching loaded message appears in Helper reports.
+- Confirm monitoring works when Workspace Helper is closed.
+- Pair the extension with Workspace Helper.
+- Confirm matching loaded messages can sync to Helper reports.
 - Confirm excluded words suppress unwanted matches.
 - Reload the extension and verify pairing persists.
 
 ## Privacy Notes
 
 - Monitoring happens in the user's browser on Telegram Web pages they open.
-- The extension talks to Helper over `127.0.0.1`.
-- Workspace data and reports are owned by Helper.
+- Helper sync uses `127.0.0.1` only and is optional.
+- Workspace data, reports, and signed entitlements are owned by Helper.
 - Diagnostics should not include tokens, license keys, or raw credentials.
 - grpsignal is not affiliated with Telegram.
