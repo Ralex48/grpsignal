@@ -263,15 +263,28 @@ export function DownloadPage({ locale = "en" }: { locale?: Locale }) {
           <div className="status-card" style={{ marginTop: 28 }}>
             <h2>{d.download.setupTitle}</h2>
             <p>{d.download.setupBody}</p>
-            <div className="hero-actions" style={{ justifyContent: "flex-start", marginTop: 18 }}>
-              <a
-                className="btn btn-signal"
-                href={d.download.extensionHref}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {d.download.extensionCta}
-              </a>
+            <div className="browser-extension-actions">
+              {d.download.browserExtensions.map((browser) => (
+                browser.href ? (
+                  <a
+                    className="browser-extension-button"
+                    href={browser.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    key={browser.name}
+                  >
+                    <span className="browser-extension-name">{browser.name}</span>
+                    <span className="browser-extension-cta">{browser.cta}</span>
+                    <span className="browser-extension-meta">{browser.meta}</span>
+                  </a>
+                ) : (
+                  <span className="browser-extension-button browser-extension-button--disabled" key={browser.name}>
+                    <span className="browser-extension-name">{browser.name}</span>
+                    <span className="browser-extension-cta">{browser.cta}</span>
+                    <span className="browser-extension-meta">{browser.meta}</span>
+                  </span>
+                )
+              ))}
             </div>
             <ul className="checklist" style={{ marginTop: 18 }}>
               {d.download.setupItems.map((item) => (

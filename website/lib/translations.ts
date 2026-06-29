@@ -250,6 +250,25 @@ const en = {
     extensionHref:
       "https://chromewebstore.google.com/detail/grpsignal-telegram-monito/hjnlbimfpmjohdgajnlmimkhkgplddoj?hl=en&authuser=0",
     extensionCta: "Install browser extension",
+    browserExtensions: [
+      {
+        name: "Chrome",
+        cta: "Install for Chrome",
+        meta: "Available on Chrome Web Store",
+        href: "https://chromewebstore.google.com/detail/grpsignal-telegram-monito/hjnlbimfpmjohdgajnlmimkhkgplddoj?hl=en&authuser=0",
+      },
+      {
+        name: "Microsoft Edge",
+        cta: "Install for Edge",
+        meta: "Available on Microsoft Edge Add-ons",
+        href: "https://microsoftedge.microsoft.com/addons/detail/gklifdbflojnpbkfffdeihbdomibeebl",
+      },
+      {
+        name: "Firefox",
+        cta: "Firefox add-on pending",
+        meta: "AMO link will be added after approval",
+      },
+    ],
     setupItems: [
       "Install or load the browser extension first.",
       "Open Workspace Helper on the same device and approve pairing.",
@@ -922,6 +941,25 @@ export const translations: Record<Locale, Dict> = {
       extensionHref:
         "https://chromewebstore.google.com/detail/grpsignal-telegram-monito/hjnlbimfpmjohdgajnlmimkhkgplddoj?hl=ru&authuser=0",
       extensionCta: "Установить расширение",
+      browserExtensions: [
+        {
+          name: "Chrome",
+          cta: "Установить для Chrome",
+          meta: "Доступно в Chrome Web Store",
+          href: "https://chromewebstore.google.com/detail/grpsignal-telegram-monito/hjnlbimfpmjohdgajnlmimkhkgplddoj?hl=ru&authuser=0",
+        },
+        {
+          name: "Microsoft Edge",
+          cta: "Установить для Edge",
+          meta: "Доступно в Microsoft Edge Add-ons",
+          href: "https://microsoftedge.microsoft.com/addons/detail/gklifdbflojnpbkfffdeihbdomibeebl",
+        },
+        {
+          name: "Firefox",
+          cta: "Дополнение Firefox на проверке",
+          meta: "Ссылка AMO будет добавлена после одобрения",
+        },
+      ],
       setupItems: [
         "Сначала установите расширение браузера.",
         "Откройте Workspace Helper на том же устройстве и подтвердите подключение.",
@@ -1550,6 +1588,25 @@ export const translations: Record<Locale, Dict> = {
       extensionHref:
         "https://chromewebstore.google.com/detail/grpsignal-telegram-monito/hjnlbimfpmjohdgajnlmimkhkgplddoj?hl=es&authuser=0",
       extensionCta: "Instalar extensión",
+      browserExtensions: [
+        {
+          name: "Chrome",
+          cta: "Instalar para Chrome",
+          meta: "Disponible en Chrome Web Store",
+          href: "https://chromewebstore.google.com/detail/grpsignal-telegram-monito/hjnlbimfpmjohdgajnlmimkhkgplddoj?hl=es&authuser=0",
+        },
+        {
+          name: "Microsoft Edge",
+          cta: "Instalar para Edge",
+          meta: "Disponible en Microsoft Edge Add-ons",
+          href: "https://microsoftedge.microsoft.com/addons/detail/gklifdbflojnpbkfffdeihbdomibeebl",
+        },
+        {
+          name: "Firefox",
+          cta: "Complemento Firefox pendiente",
+          meta: "El enlace de AMO se añadirá después de la aprobación",
+        },
+      ],
       setupItems: [
         "Instala primero la extensión del navegador.",
         "Abre Workspace Helper en el mismo dispositivo y aprueba el emparejamiento.",
@@ -2179,6 +2236,25 @@ export const translations: Record<Locale, Dict> = {
       extensionHref:
         "https://chromewebstore.google.com/detail/grpsignal-telegram-monito/hjnlbimfpmjohdgajnlmimkhkgplddoj?hl=ar&authuser=0",
       extensionCta: "تثبيت الإضافة",
+      browserExtensions: [
+        {
+          name: "Chrome",
+          cta: "التثبيت على Chrome",
+          meta: "متاح في Chrome Web Store",
+          href: "https://chromewebstore.google.com/detail/grpsignal-telegram-monito/hjnlbimfpmjohdgajnlmimkhkgplddoj?hl=ar&authuser=0",
+        },
+        {
+          name: "Microsoft Edge",
+          cta: "التثبيت على Edge",
+          meta: "متاح في Microsoft Edge Add-ons",
+          href: "https://microsoftedge.microsoft.com/addons/detail/gklifdbflojnpbkfffdeihbdomibeebl",
+        },
+        {
+          name: "Firefox",
+          cta: "إضافة Firefox قيد المراجعة",
+          meta: "ستتم إضافة رابط AMO بعد الموافقة",
+        },
+      ],
       setupItems: [
         "ثبّت إضافة المتصفح أولا.",
         "افتح Workspace Helper على الجهاز نفسه ووافق على الربط.",

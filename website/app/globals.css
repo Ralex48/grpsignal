@@ -1072,6 +1072,58 @@ h3 { font-size: clamp(1.2rem, 2vw, 1.45rem); font-weight: 650; letter-spacing: -
   font-size: 0.86rem;
 }
 
+.browser-extension-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+.browser-extension-button {
+  display: flex;
+  min-height: 116px;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px;
+  color: var(--text);
+  background: rgba(12, 18, 15, 0.86);
+  border: 1px solid rgba(var(--signal-rgb), 0.28);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+.browser-extension-button:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--signal-rgb), 0.5);
+  background: rgba(18, 30, 23, 0.92);
+}
+.browser-extension-button--disabled {
+  color: var(--muted);
+  border-color: rgba(255, 255, 255, 0.13);
+  background: rgba(16, 18, 17, 0.62);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.browser-extension-button--disabled:hover {
+  transform: none;
+  border-color: rgba(255, 255, 255, 0.13);
+  background: rgba(16, 18, 17, 0.62);
+}
+.browser-extension-name {
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-weight: 750;
+}
+.browser-extension-cta {
+  font-size: 1.02rem;
+  font-weight: 820;
+}
+.browser-extension-meta {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
 .download-lower-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(240px, 0.72fr);
@@ -1485,6 +1537,9 @@ h3 { font-size: clamp(1.2rem, 2vw, 1.45rem); font-weight: 650; letter-spacing: -
   .download-hero .lede,
   .platform-detect-note {
     margin-inline: 0;
+  }
+  .browser-extension-actions {
+    grid-template-columns: 1fr;
   }
   .version-history {
     padding: 16px;
