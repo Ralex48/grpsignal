@@ -12,7 +12,7 @@ jobs:
         working-directory: apps/workspace-helper
     env:
       VITE_GRPSIGNAL_ENTITLEMENT_PUBLIC_JWK: ${{ secrets.VITE_GRPSIGNAL_ENTITLEMENT_PUBLIC_JWK }}
-      VITE_SUPABASE_FUNCTIONS_URL: https://ycqlbpapfzdynjlcwuye.functions.supabase.co
+      VITE_SUPABASE_FUNCTIONS_URL: ${{ secrets.VITE_SUPABASE_FUNCTIONS_URL }}
 
     steps:
       - name: Check out repository
