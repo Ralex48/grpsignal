@@ -103,6 +103,7 @@ Manual license-key activation remains available as a fallback.
 Use Node 20 for the website and Helper.
 
 ```bash
+cp .env.example .env
 npm --prefix website install
 npm --prefix apps/workspace-helper install
 ```
@@ -118,13 +119,25 @@ npm run extension:check
 npm run extension:package:chrome
 ```
 
-The Helper production build requires:
+Public source uses placeholder Supabase URLs. Release extension packages inject
+the hosted Signal Bot relay at build time from an ignored environment value:
 
 ```bash
+GRPSIGNAL_SIGNAL_RELAY_URL="https://<project-ref>.functions.supabase.co/signal-relay" \
+GRPSIGNAL_EXTENSION_RELEASE=1 \
+npm run extension:package:chrome
+```
+
+The Helper production build also requires:
+
+```bash
+VITE_SUPABASE_FUNCTIONS_URL="https://<project-ref>.functions.supabase.co"
 VITE_GRPSIGNAL_ENTITLEMENT_PUBLIC_JWK='{"kty":"EC",...}'
 ```
 
-Supabase and payment secrets belong in deployment secrets or local ignored `.env*` files.
+Supabase, Telegram Bot, payment, signing, and service-role secrets belong in
+Supabase/GitHub/Cloudflare deployment secrets or local ignored `.env*` files.
+Only `.env.example` files with placeholders should be committed.
 
 ## Tests And Checks
 
@@ -149,6 +162,8 @@ The Helper build intentionally fails if the entitlement public JWK is missing.
 - Tickets do not contain license keys or entitlement data.
 - Helper binds its local API to `127.0.0.1` and uses a pairing token.
 - Local installers, release artifacts, checksums, private reports, and secrets are ignored by git.
+- Public source commits use example Supabase project refs; production project
+  refs are injected by deploy/build configuration instead of being committed.
 
 ## Documentation
 

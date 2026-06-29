@@ -16,7 +16,7 @@ The Helper is the local source of truth for Helper-backed reports, sync, AI Revi
 - `signedEntitlement`: an ES256 signed payload with `state`, `accessPath`, `limits`, `refreshAfter`, `offlineUntil`, and optional `pilotEndsAt` / `expiresAt`.
 - `offlineUntil`: the latest time the cached entitlement may be trusted without another online check.
 
-The Chrome extension `0.0.5` can monitor Telegram locally without Helper and can deliver matched alerts through the optional Signal Bot relay after the user connects the bot. Helper-backed features require an active signed entitlement. Free pilot access uses the existing `free` / `free_sandbox` path, has `pilot_ends_at`, and resolves to `upgrade_required` after expiry. When Helper access expires, Helper-backed sync and source-history ingestion pause, while saved local reports remain viewable/exportable.
+The browser extension `0.0.6` can monitor Telegram locally without Helper and can deliver matched alerts through the optional Signal Bot relay after the user connects the bot. Helper-backed features require an active signed entitlement. Free pilot access uses the existing `free` / `free_sandbox` path, has `pilot_ends_at`, and resolves to `upgrade_required` after expiry. When Helper access expires, Helper-backed sync and source-history ingestion pause, while saved local reports remain viewable/exportable.
 
 Signed limits should expose capabilities rather than pricing assumptions:
 

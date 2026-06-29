@@ -37,7 +37,7 @@ Monitor user-selected Telegram Web groups locally, with optional Signal Bot deli
 ## Host Permission Justifications
 
 - `https://web.telegram.org/*`: Required to monitor Telegram Web groups selected by the user.
-- `https://ycqlbpapfzdynjlcwuye.functions.supabase.co/*`: Required only when the user connects Signal Bot, so the extension can create a bot pairing session and send matched alert payloads to the hosted grpsignal relay for Telegram delivery.
+- `https://<project-ref>.functions.supabase.co/*`: Required only when the user connects Signal Bot, so the extension can create a bot pairing session and send matched alert payloads to the hosted grpsignal relay for Telegram delivery. The public source tree uses `https://example-project-ref.functions.supabase.co/*`; release packages inject the production relay host from local deployment environment.
 - `http://127.0.0.1:17872/*` through `http://127.0.0.1:17876/*`: Required only when the user chooses to discover and pair with grpsignal Workspace Helper on the default localhost port and finite fallback range.
 
 No `<all_urls>` permission is used.

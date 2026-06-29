@@ -2,7 +2,7 @@ import type { LicenseConfig, SignedEntitlement } from "./types";
 
 const LICENSE_DEVICE_KEY = "grpsignal_license_device_id_v1";
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-const LICENSE_FUNCTIONS_URL = (env?.VITE_SUPABASE_FUNCTIONS_URL ?? "https://ycqlbpapfzdynjlcwuye.functions.supabase.co").replace(/\/+$/, "");
+const LICENSE_FUNCTIONS_URL = (env?.VITE_SUPABASE_FUNCTIONS_URL ?? "").replace(/\/+$/, "");
 const ENTITLEMENT_PUBLIC_JWK = env?.VITE_GRPSIGNAL_ENTITLEMENT_PUBLIC_JWK ?? "";
 
 export function stableLicenseDeviceId(): string {
@@ -87,6 +87,9 @@ export function activationTicketFromUrl(value: string): string | null {
 }
 
 async function callLicenseFunction(path: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (!LICENSE_FUNCTIONS_URL) {
+    throw new Error("VITE_SUPABASE_FUNCTIONS_URL is not configured for this Helper build.");
+  }
   const response = await fetch(`${LICENSE_FUNCTIONS_URL}/${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },

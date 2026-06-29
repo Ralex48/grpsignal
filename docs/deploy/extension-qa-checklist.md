@@ -2,19 +2,23 @@
 
 ## Package
 
-- Confirm Chrome ZIP exists in `artifacts/extensions/`.
-- Confirm Chrome unpacked folder exists at `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.5`.
+- Confirm Chrome ZIP exists in `dist/chrome-web-store/`.
+- Confirm Chrome unpacked folder exists at `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.6`.
 - Confirm Firefox readiness ZIP exists only if Firefox is being reviewed.
 - Open the packaged ZIP and verify `manifest.json` is at the archive root.
 - Verify no `.DS_Store`, `node_modules`, `tools`, `reports`, local config, or secret files are present.
-- For upload, use `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.5.zip`.
+- For upload, use `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.6.zip`.
+- For store upload builds, set `GRPSIGNAL_EXTENSION_RELEASE=1` and
+  `GRPSIGNAL_SIGNAL_RELAY_URL=https://<project-ref>.functions.supabase.co/signal-relay`.
+  Public source packages without these env vars intentionally keep the placeholder
+  Signal Bot relay disabled.
 
 ## Chrome Load Unpacked
 
 - Open `chrome://extensions`.
 - Enable Developer mode.
 - Click "Load unpacked".
-- Select `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.5`.
+- Select `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.6`.
 - Confirm the extension loads without manifest errors.
 - Pin/open the toolbar popup.
 

@@ -6,6 +6,8 @@ const path = require("path");
 
 const repoRoot = path.join(__dirname, "..", "..", "..");
 const extensionDir = path.join(repoRoot, "extensions", "telegram-monitor");
+const SIGNAL_RELAY_PLACEHOLDER_ORIGIN = "https://example-project-ref.functions.supabase.co";
+const SIGNAL_RELAY_PLACEHOLDER_URL = `${SIGNAL_RELAY_PLACEHOLDER_ORIGIN}/signal-relay`;
 
 const syntaxFiles = [
   "extensions/telegram-monitor/background.js",
@@ -71,7 +73,7 @@ function assertManifestShape() {
   }
   for (const permission of [
     "https://web.telegram.org/*",
-    "https://ycqlbpapfzdynjlcwuye.functions.supabase.co/*",
+    `${SIGNAL_RELAY_PLACEHOLDER_ORIGIN}/*`,
     "http://127.0.0.1:17872/*",
     "http://127.0.0.1:17876/*",
   ]) {
@@ -140,16 +142,29 @@ function assertSignalBotRelay() {
   const manifest = readJson("extensions/telegram-monitor/manifest.json");
   const background = read("extensions/telegram-monitor/background.js");
   const popup = read("extensions/telegram-monitor/popup.js");
-  if (!manifest.host_permissions?.includes("https://ycqlbpapfzdynjlcwuye.functions.supabase.co/*")) {
-    fail("Signal Bot hosted relay permission is missing.");
+  const packager = read("tools/extension-packager.js");
+  if (!manifest.host_permissions?.includes(`${SIGNAL_RELAY_PLACEHOLDER_ORIGIN}/*`)) {
+    fail("Signal Bot hosted relay placeholder permission is missing.");
+  }
+  if (manifest.host_permissions?.some((permission) =>
+    /\.functions\.supabase\.co\/\*/.test(permission) &&
+    !permission.startsWith(SIGNAL_RELAY_PLACEHOLDER_ORIGIN))) {
+    fail("Source manifest must not commit the production Supabase project ref.");
   }
   for (const snippet of [
     'const TELEGRAM_RELAY_CHANNEL = "telegram_relay"',
-    'const HOSTED_RELAY_URL = "https://ycqlbpapfzdynjlcwuye.functions.supabase.co/signal-relay"',
+    `const HOSTED_RELAY_URL = "${SIGNAL_RELAY_PLACEHOLDER_URL}"`,
+    "function signalBotRelayUrlIsPlaceholder",
     "async function startTelegramPairing",
     "async function deliverTelegramRelay",
   ]) {
     if (!background.includes(snippet)) fail(`Signal Bot relay code missing: ${snippet}`);
+  }
+  if (!packager.includes("GRPSIGNAL_SIGNAL_RELAY_URL") ||
+    !packager.includes("GRPSIGNAL_EXTENSION_RELEASE") ||
+    !packager.includes("SIGNAL_RELAY_PLACEHOLDER_URL") ||
+    !packager.includes(SIGNAL_RELAY_PLACEHOLDER_ORIGIN)) {
+    fail("Store packager must inject the production relay URL from env.");
   }
   if (!popup.includes("connectTelegram") || !popup.includes("renderTelegramConnection")) {
     fail("Popup must keep Signal Bot pairing controls.");

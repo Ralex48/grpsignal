@@ -17,7 +17,7 @@ const DEFAULT_BROWSER_NOTIFICATIONS_ENABLED = false;
 const TELEGRAM_RELAY_CHANNEL = "telegram_relay";
 const NOTIFICATION_ICON_PATH = "icons/telegram-signal-128.png";
 const SIGNAL_BOT_RELAY_MODE = "hosted";
-const HOSTED_RELAY_URL = "https://ycqlbpapfzdynjlcwuye.functions.supabase.co/signal-relay";
+const HOSTED_RELAY_URL = "https://example-project-ref.functions.supabase.co/signal-relay";
 const DEV_RELAY_URLS = ["http://127.0.0.1:8787", "http://localhost:8787"];
 const DEFAULT_RELAY_URL = HOSTED_RELAY_URL;
 const RELAY_FETCH_TIMEOUT_MS = 8000;
@@ -206,13 +206,18 @@ function normalizeRelayBaseUrl(value) {
   return String(value || "").trim().replace(/\/+$/, "");
 }
 
+function signalBotRelayUrlIsPlaceholder(value) {
+  const normalized = normalizeRelayBaseUrl(value);
+  return !normalized || normalized.includes("example-project-ref.functions.supabase.co");
+}
+
 function relayDevModeEnabled() {
   return SIGNAL_BOT_RELAY_MODE === "dev";
 }
 
 function hostedRelayUrls() {
   const normalized = normalizeRelayBaseUrl(HOSTED_RELAY_URL);
-  return normalized ? [normalized] : [];
+  return normalized && !signalBotRelayUrlIsPlaceholder(normalized) ? [normalized] : [];
 }
 
 function signalBotHostedRelayConfigured() {
@@ -226,8 +231,11 @@ function isDevRelayUrl(value) {
 
 function migrateRelayBaseUrl(value) {
   const normalized = normalizeRelayBaseUrl(value);
-  const fallback = normalizeRelayBaseUrl(DEFAULT_RELAY_URL);
+  const fallback = signalBotRelayUrlIsPlaceholder(DEFAULT_RELAY_URL)
+    ? ""
+    : normalizeRelayBaseUrl(DEFAULT_RELAY_URL);
   if (!normalized) return fallback;
+  if (signalBotRelayUrlIsPlaceholder(normalized)) return fallback;
   if (!relayDevModeEnabled() && isDevRelayUrl(normalized)) return fallback;
   if (relayDevModeEnabled() && isDevRelayUrl(normalized)) return normalized;
   if (hostedRelayUrls().includes(normalized)) return normalized;

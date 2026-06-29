@@ -3,6 +3,8 @@ const path = require("path");
 
 const REPO_ROOT = path.join(__dirname, "..");
 const ICON_SIZES = ["16", "32", "48", "128"];
+const SIGNAL_RELAY_PLACEHOLDER_ORIGIN = "https://example-project-ref.functions.supabase.co";
+const SIGNAL_RELAY_PLACEHOLDER_URL = `${SIGNAL_RELAY_PLACEHOLDER_ORIGIN}/signal-relay`;
 
 const EXTENSIONS = {
   telegram: {
@@ -40,15 +42,21 @@ function emptyDir(dirPath) {
   fs.mkdirSync(dirPath, { recursive: true });
 }
 
-function copyFile(sourceRoot, targetRoot, relativePath) {
+function copyFile(sourceRoot, targetRoot, relativePath, buildConfig = {}) {
   const sourcePath = path.join(sourceRoot, relativePath);
   const targetPath = path.join(targetRoot, relativePath);
   ensureFile(sourcePath, "runtime file");
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  if (relativePath === "background.js" && buildConfig.signalRelayUrl) {
+    const source = fs.readFileSync(sourcePath, "utf8");
+    const output = source.split(SIGNAL_RELAY_PLACEHOLDER_URL).join(buildConfig.signalRelayUrl);
+    fs.writeFileSync(targetPath, output);
+    return;
+  }
   fs.copyFileSync(sourcePath, targetPath);
 }
 
-function copyDir(sourceRoot, targetRoot, relativePath) {
+function copyDir(sourceRoot, targetRoot, relativePath, buildConfig = {}) {
   const sourcePath = path.join(sourceRoot, relativePath);
   const targetPath = path.join(targetRoot, relativePath);
   ensureDir(sourcePath, "runtime directory");
@@ -57,11 +65,52 @@ function copyDir(sourceRoot, targetRoot, relativePath) {
     if (entry.name === ".DS_Store") continue;
     const childRelativePath = path.join(relativePath, entry.name);
     if (entry.isDirectory()) {
-      copyDir(sourceRoot, targetRoot, childRelativePath);
+      copyDir(sourceRoot, targetRoot, childRelativePath, buildConfig);
     } else if (entry.isFile()) {
-      copyFile(sourceRoot, targetRoot, childRelativePath);
+      copyFile(sourceRoot, targetRoot, childRelativePath, buildConfig);
     }
   }
+}
+
+function normalizeSignalRelayUrl(rawValue) {
+  const raw = String(rawValue || "").trim();
+  if (!raw) return null;
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("GRPSIGNAL_SIGNAL_RELAY_URL must be an absolute HTTPS URL.");
+  }
+  if (url.protocol !== "https:") {
+    throw new Error("GRPSIGNAL_SIGNAL_RELAY_URL must use https:// for store packages.");
+  }
+  url.hash = "";
+  url.search = "";
+  url.pathname = url.pathname.replace(/\/+$/, "");
+  if (!url.pathname || url.pathname === "/") url.pathname = "/signal-relay";
+  if (!url.pathname.endsWith("/signal-relay")) {
+    throw new Error("GRPSIGNAL_SIGNAL_RELAY_URL must point to the signal-relay function or its Functions origin.");
+  }
+  return url;
+}
+
+function extensionBuildConfig() {
+  const relayUrl = normalizeSignalRelayUrl(process.env.GRPSIGNAL_SIGNAL_RELAY_URL);
+  if (!relayUrl) {
+    if (process.env.GRPSIGNAL_EXTENSION_RELEASE === "1") {
+      throw new Error("Set GRPSIGNAL_SIGNAL_RELAY_URL before building release extension packages.");
+    }
+    return {
+      releaseConfigured: false,
+      signalRelayUrl: SIGNAL_RELAY_PLACEHOLDER_URL,
+      signalRelayOrigin: SIGNAL_RELAY_PLACEHOLDER_ORIGIN,
+    };
+  }
+  return {
+    releaseConfigured: true,
+    signalRelayUrl: relayUrl.toString(),
+    signalRelayOrigin: relayUrl.origin,
+  };
 }
 
 function chromiumManifestFromSource(manifest) {
@@ -88,6 +137,16 @@ function firefoxManifestFromSource(manifest, key, sourceDir) {
 function manifestFromSource(manifest, key, target, sourceDir) {
   if (target === "firefox") return firefoxManifestFromSource(manifest, key, sourceDir);
   return chromiumManifestFromSource(manifest);
+}
+
+function applyBuildConfigToManifest(manifest, buildConfig) {
+  const output = JSON.parse(JSON.stringify(manifest));
+  output.host_permissions = (output.host_permissions || []).map((permission) =>
+    permission === `${SIGNAL_RELAY_PLACEHOLDER_ORIGIN}/*`
+      ? `${buildConfig.signalRelayOrigin}/*`
+      : permission
+  );
+  return output;
 }
 
 function validateVersion(version, label) {
@@ -296,10 +355,14 @@ function zipDirectory(buildDir, zipPath, storeName) {
 function packageExtension(key, options) {
   const config = EXTENSIONS[key];
   if (!config) throw new Error(`Unknown package target: ${key}`);
+  const buildConfig = extensionBuildConfig();
   const sourceManifest = readJson(path.join(config.sourceDir, "manifest.json"));
   validateManifestReferences(sourceManifest, config.sourceDir, sourceManifest.name || config.slug);
 
-  const manifest = manifestFromSource(sourceManifest, key, options.manifestTarget || "chromium", config.sourceDir);
+  const manifest = applyBuildConfigToManifest(
+    manifestFromSource(sourceManifest, key, options.manifestTarget || "chromium", config.sourceDir),
+    buildConfig,
+  );
   const buildDir = path.join(options.outputRoot, `${config.slug}-${manifest.version}`);
   const zipPath = `${buildDir}.zip`;
 
@@ -309,10 +372,10 @@ function packageExtension(key, options) {
     ...(config.extraFiles || []),
   ]);
   for (const filePath of runtimeFiles) {
-    copyFile(config.sourceDir, buildDir, filePath);
+    copyFile(config.sourceDir, buildDir, filePath, buildConfig);
   }
   for (const dirPath of config.dirs) {
-    copyDir(config.sourceDir, buildDir, dirPath);
+    copyDir(config.sourceDir, buildDir, dirPath, buildConfig);
   }
   fs.writeFileSync(path.join(buildDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
@@ -334,6 +397,7 @@ function packageExtension(key, options) {
     version: manifest.version,
     buildDir,
     zipPath,
+    releaseConfigured: buildConfig.releaseConfigured,
   };
 }
 
@@ -370,6 +434,9 @@ function printPackages(storeName, packages) {
     console.log(`- ${item.name} ${item.version}`);
     console.log(`  build: ${path.relative(REPO_ROOT, item.buildDir)}`);
     console.log(`  zip:   ${path.relative(REPO_ROOT, item.zipPath)}`);
+    if (!item.releaseConfigured) {
+      console.log("  note: Signal Bot relay uses the public placeholder; set GRPSIGNAL_SIGNAL_RELAY_URL for store upload.");
+    }
   }
 }
 

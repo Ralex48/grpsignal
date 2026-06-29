@@ -42,7 +42,7 @@
   ],
   "host_permissions": [
     "https://web.telegram.org/*",
-    "https://ycqlbpapfzdynjlcwuye.functions.supabase.co/*",
+    "https://example-project-ref.functions.supabase.co/*",
     "http://127.0.0.1:17872/*",
     "http://127.0.0.1:17873/*",
     "http://127.0.0.1:17874/*",
