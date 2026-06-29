@@ -11,7 +11,10 @@
     "helper:test:deep-link": "npm --prefix apps/workspace-helper run test:deep-link",
     "extension:check": "node extensions/telegram-monitor/tools/preflight.js --skip-report",
     "extension:package:chrome": "node tools/package-chrome-web-store.js telegram",
+    "extension:package:edge": "node tools/package-edge-add-ons.js telegram",
     "extension:package:firefox": "node tools/package-firefox-add-ons.js telegram",
+    "package:edge-add-ons": "node tools/package-edge-add-ons.js",
+    "package:edge-add-ons:telegram": "node tools/package-edge-add-ons.js telegram",
     "package:firefox-add-ons": "node tools/package-firefox-add-ons.js",
     "package:firefox-add-ons:telegram": "node tools/package-firefox-add-ons.js telegram"
   }

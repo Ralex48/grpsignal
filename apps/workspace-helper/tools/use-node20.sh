@@ -14,7 +14,7 @@ find_nvmrc() {
 }
 
 nvmrc_path=$(find_nvmrc || true)
-requested_version="${GROUPSIGNAL_NODE_VERSION:-}"
+requested_version="${GRPSIGNAL_NODE_VERSION:-}"
 if [ -z "$requested_version" ] && [ -n "$nvmrc_path" ]; then
   requested_version=$(sed -n '1{s/[[:space:]]//g;p;q;}' "$nvmrc_path")
 fi

@@ -3737,9 +3737,6 @@ mod tests {
             None,
             serde_json::Value::Null,
             serde_json::Value::Null,
-            serde_json::Value::Null,
-            serde_json::Value::Null,
-            serde_json::Value::Null,
         );
         let outcome = state.record_source_status(
             None,
@@ -3875,9 +3872,6 @@ mod tests {
                 Some(format!("{label} test ua")),
                 serde_json::json!({ "connected": browser == Browser::Chrome }),
                 serde_json::json!({ "active": true }),
-                serde_json::json!({ "browserNotificationsEnabled": false }),
-                serde_json::json!({ "enabled": true }),
-                serde_json::json!({ "connected": true }),
             );
         }
 
@@ -3985,9 +3979,6 @@ mod tests {
             None,
             serde_json::Value::Null,
             serde_json::Value::Null,
-            serde_json::Value::Null,
-            serde_json::Value::Null,
-            serde_json::Value::Null,
         );
         state.record_extension_instance(
             "telegram",
@@ -3995,9 +3986,6 @@ mod tests {
             Some(Browser::Edge),
             Some("Edge".into()),
             None,
-            serde_json::Value::Null,
-            serde_json::Value::Null,
-            serde_json::Value::Null,
             serde_json::Value::Null,
             serde_json::Value::Null,
         );

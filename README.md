@@ -2,7 +2,7 @@
 
 grpsignal helps people monitor noisy local Telegram groups without sitting in chat all day. It turns selected Telegram Web groups into a focused local workflow: choose groups, define search and exclusion rules, review only relevant matches, keep reports on the device, and activate desktop access from the website in one click.
 
-The project combines a browser extension, a local desktop companion app, a Cloudflare-hosted website, and a Supabase-backed account and entitlement system. The extension watches user-selected Telegram Web groups locally, the Workspace Helper adds desktop reports, sync, AI review, and signed device access, and the website manages account access, licensing, and one-click Helper activation.
+The project combines a browser extension, a local desktop companion app, a Cloudflare-hosted website, and a Supabase-backed account and entitlement system. The extension watches user-selected Telegram Web groups locally and can optionally deliver matched alerts through Signal Bot, the Workspace Helper adds desktop reports, sync, AI review, and signed device access, and the website manages account access, licensing, and one-click Helper activation.
 
 ## Problem
 
@@ -31,6 +31,8 @@ flowchart LR
   Supabase --> Entitlement["Signed entitlement"]
   Entitlement --> Helper
   Extension["Chrome extension"] --> ExtensionState["Extension local state"]
+  Extension -. optional bot delivery .-> Relay["Signal Bot Relay"]
+  Relay --> Supabase
   Extension -. optional sync .-> HelperApi["localhost Helper API"]
   HelperApi --> Helper
   Telegram["Telegram Web groups"] --> Extension
@@ -42,7 +44,7 @@ flowchart LR
 
 - `website/` - Next.js website for marketing pages, login, account access, pilot requests, paid/lifetime access, device management, and one-click Helper activation.
 - `website/supabase/` - Supabase migrations and Edge Functions for license status, license activation, activation tickets, PayPal access, AI credit infrastructure, and device revocation.
-- `extensions/telegram-monitor/` - Chrome Manifest V3 extension that monitors selected Telegram Web groups locally and optionally syncs status/match data to the local Helper.
+- `extensions/telegram-monitor/` - Browser extension that monitors selected Telegram Web groups locally, optionally sends matched alerts through Signal Bot, and optionally syncs status/match data to the local Helper.
 - `apps/workspace-helper/` - Tauri desktop app that stores local workspace settings, reports, signed entitlements, Helper pairing state, and optional AI review configuration.
 - `tools/` - Packaging helpers for Chrome Web Store builds.
 - `.github/workflows/` - Windows MSIX packaging workflow for the Workspace Helper.
@@ -53,7 +55,7 @@ flowchart LR
 - Local-first desktop workflow with a browser-extension bridge.
 - One-click device activation using short-lived one-time tickets.
 - Signed entitlement model so the Helper can verify access locally.
-- Extension-owned local Telegram monitoring with optional Helper-backed reports, AI review, sync, and device activation.
+- Extension-owned local Telegram monitoring and optional Signal Bot delivery, with Helper-backed reports, AI review, sync, and device activation.
 - Per-group keyword scopes, excluded words, price parsing, and backpressure limits for noisy chats.
 - Localhost API with pairing token and extension-origin CORS controls.
 - Supabase Edge Functions and forward-only migrations for account/license workflows.
@@ -83,7 +85,7 @@ flowchart LR
 6. Workspace Helper redeems the ticket with Supabase, sending `device_id` and `device_name`.
 7. Supabase returns a signed entitlement.
 8. Helper stores the entitlement locally and shows active access.
-9. The Chrome extension can monitor Telegram locally without handling license keys; when Helper is paired, it syncs matches/status to Helper-backed reports and workspace state.
+9. The browser extension can monitor Telegram locally without handling license keys; when Signal Bot is connected, matched alerts can be delivered to Telegram, and when Helper is paired it syncs matches/status to Helper-backed reports and workspace state.
 
 Manual license-key activation remains available as a fallback.
 

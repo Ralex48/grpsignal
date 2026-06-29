@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { site } from "@/lib/site";
 import type { AccessPath, LicenseState } from "@/lib/license";
 import { fmt } from "@/lib/translations";
@@ -31,22 +31,46 @@ function isFutureDate(value: string | null | undefined) {
   return Number.isFinite(timestamp) && timestamp > Date.now();
 }
 
-async function sendActivationToLocalHelper(activationUrl: string) {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 1400);
-  try {
-    const response = await fetch("http://127.0.0.1:17872/local/v1/activation-ticket", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ activationUrl }),
-      signal: controller.signal,
-    });
-    return response.ok;
-  } catch {
-    return false;
-  } finally {
-    window.clearTimeout(timeout);
+const HELPER_DEFAULT_PORT = 17872;
+const HELPER_FALLBACK_PORT_END = 17876;
+
+function isValidHelperPort(value: number) {
+  return Number.isInteger(value) && value >= 1024 && value <= 65535;
+}
+
+function helperPortHintFromParams(params: URLSearchParams) {
+  const port = Number(params.get("helperPort"));
+  return isValidHelperPort(port) ? port : null;
+}
+
+function helperActivationPorts(hintedPort: number | null) {
+  const ports = [HELPER_DEFAULT_PORT];
+  if (hintedPort && !ports.includes(hintedPort)) ports.unshift(hintedPort);
+  for (let port = HELPER_DEFAULT_PORT + 1; port <= HELPER_FALLBACK_PORT_END; port += 1) {
+    if (!ports.includes(port)) ports.push(port);
   }
+  return ports;
+}
+
+async function sendActivationToLocalHelper(activationUrl: string, hintedPort: number | null) {
+  for (const port of helperActivationPorts(hintedPort)) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 1400);
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/local/v1/activation-ticket`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ activationUrl }),
+        signal: controller.signal,
+      });
+      if (response.ok) return true;
+    } catch {
+      // Try the next local Helper fallback port.
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  }
+  return false;
 }
 
 function labelFor<T extends string>(value: T | null | undefined, labels: Partial<Record<T, string>>, fallback = "-") {
@@ -86,6 +110,15 @@ export function AccountContent() {
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [showHelperFallback, setShowHelperFallback] = useState(false);
+  const [autoHelperActivationAttempted, setAutoHelperActivationAttempted] = useState(false);
+  const helperActivationIntent = useMemo(() => {
+    if (typeof window === "undefined") return { requested: false, helperPort: null as number | null };
+    const params = new URLSearchParams(window.location.search);
+    return {
+      requested: params.get("activateHelper") === "1",
+      helperPort: helperPortHintFromParams(params),
+    };
+  }, []);
 
   const activeEntitlement = entitlements.find((item) => item.status === "active");
   const license = licenses[0] ?? null;
@@ -183,7 +216,7 @@ export function AccountContent() {
     setShowHelperFallback(false);
     try {
       const link = await createActivationTicket();
-      const sentToRunningHelper = await sendActivationToLocalHelper(link.activationUrl);
+      const sentToRunningHelper = await sendActivationToLocalHelper(link.activationUrl, helperActivationIntent.helperPort);
       if (sentToRunningHelper) {
         setNotice(d.account.helperActivationSent);
       } else {
@@ -197,6 +230,19 @@ export function AccountContent() {
       setBusy(null);
     }
   };
+
+  useEffect(() => {
+    if (
+      !helperActivationIntent.requested ||
+      autoHelperActivationAttempted ||
+      busy ||
+      !helperCanActivate
+    ) {
+      return;
+    }
+    setAutoHelperActivationAttempted(true);
+    void activateHelper();
+  });
 
   return (
     <>

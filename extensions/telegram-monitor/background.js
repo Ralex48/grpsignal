@@ -14,7 +14,13 @@ const LOOKBACK_ONE_HOUR_MS = 60 * 60 * 1000;
 const TRUST_GAP_STATUSES = new Set(["yellow", "red", "silent", "wrong_chat"]);
 const BROWSER_NOTIFICATION_CHANNEL = "browser_notification";
 const DEFAULT_BROWSER_NOTIFICATIONS_ENABLED = false;
+const TELEGRAM_RELAY_CHANNEL = "telegram_relay";
 const NOTIFICATION_ICON_PATH = "icons/telegram-signal-128.png";
+const SIGNAL_BOT_RELAY_MODE = "hosted";
+const HOSTED_RELAY_URL = "https://ycqlbpapfzdynjlcwuye.functions.supabase.co/signal-relay";
+const DEV_RELAY_URLS = ["http://127.0.0.1:8787", "http://localhost:8787"];
+const DEFAULT_RELAY_URL = HOSTED_RELAY_URL;
+const RELAY_FETCH_TIMEOUT_MS = 8000;
 const HELPER_DEFAULT_PORT = 17872;
 const HELPER_FALLBACK_PORT_END = 17876;
 const HELPER_DISCOVERY_TIMEOUT_MS = 1200;
@@ -27,6 +33,7 @@ const HELPER_RECENT_MATCH_TEXT_LIMIT = 12000;
 const HELPER_RECENT_MATCH_COMPACT_TEXT_LIMIT = 800;
 const TELEGRAM_WEB_TAB_URLS = ["https://web.telegram.org/k/*", "https://web.telegram.org/a/*"];
 const KeywordFilterConfig = globalThis.GrpSignalKeywordFilterConfig;
+const HELPER_PILOT_URL = "https://grpsignal.com/early-access/";
 // Free public release: monitoring and delivery do not require a license.
 // Flip this to "licensed" only if extension-local licensing is reintroduced;
 // Helper app access is gated separately by the local Helper.
@@ -40,6 +47,7 @@ let state = {
   delivery_outbox: [],
   delivery_archive: {},
   delivery_settings: {},
+  relay: {},
   billing: {},
   events: [],
   updated_at: null,
@@ -84,6 +92,12 @@ function normalizeState() {
       : DEFAULT_BROWSER_NOTIFICATIONS_ENABLED,
     browser_notifications_user_set: browserNotificationsUserSet,
   };
+  const previousRelay = state.relay || {};
+  state.relay = {
+    enabled: false,
+    ...previousRelay,
+    base_url: migrateRelayBaseUrl(previousRelay.base_url),
+  };
   billingStatusPatch(state.billing || {});
   state.helper = {
     enabled: false,
@@ -112,6 +126,8 @@ function normalizeState() {
     state.helper.known_tabs = {};
   }
   state.events = state.events || [];
+  state.relay_session = state.relay_session || null;
+  state.telegram_connection = state.telegram_connection || { status: "disconnected", connected: false };
   ensureExtensionInstanceId();
   delete state.rotation;
 }
@@ -184,6 +200,73 @@ function helperHttpError(response) {
   const status = Number(response?.status) || 0;
   if (status === 401 || status === 403) return "helper_auth_rejected";
   return status ? `HTTP ${status}` : "helper_unreachable";
+}
+
+function normalizeRelayBaseUrl(value) {
+  return String(value || "").trim().replace(/\/+$/, "");
+}
+
+function relayDevModeEnabled() {
+  return SIGNAL_BOT_RELAY_MODE === "dev";
+}
+
+function hostedRelayUrls() {
+  const normalized = normalizeRelayBaseUrl(HOSTED_RELAY_URL);
+  return normalized ? [normalized] : [];
+}
+
+function signalBotHostedRelayConfigured() {
+  return hostedRelayUrls().length > 0;
+}
+
+function isDevRelayUrl(value) {
+  const normalized = normalizeRelayBaseUrl(value);
+  return DEV_RELAY_URLS.some((url) => normalizeRelayBaseUrl(url) === normalized);
+}
+
+function migrateRelayBaseUrl(value) {
+  const normalized = normalizeRelayBaseUrl(value);
+  const fallback = normalizeRelayBaseUrl(DEFAULT_RELAY_URL);
+  if (!normalized) return fallback;
+  if (!relayDevModeEnabled() && isDevRelayUrl(normalized)) return fallback;
+  if (relayDevModeEnabled() && isDevRelayUrl(normalized)) return normalized;
+  if (hostedRelayUrls().includes(normalized)) return normalized;
+  return fallback;
+}
+
+function relayCandidateBaseUrls() {
+  const seen = new Set();
+  const urls = [];
+  const candidates = [
+    ...hostedRelayUrls(),
+    state.relay?.base_url,
+    ...(relayDevModeEnabled() ? DEV_RELAY_URLS : []),
+  ];
+  for (const value of candidates) {
+    const normalized = migrateRelayBaseUrl(value);
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    urls.push(normalized);
+  }
+  return urls;
+}
+
+function relayFetch(url, options = {}) {
+  const requestOptions = { ...options };
+  if (!requestOptions.signal &&
+    typeof AbortSignal !== "undefined" &&
+    typeof AbortSignal.timeout === "function") {
+    requestOptions.signal = AbortSignal.timeout(RELAY_FETCH_TIMEOUT_MS);
+  }
+  return fetch(url, requestOptions);
+}
+
+function signalBotConnectionError(error) {
+  const text = compactError(error);
+  if (/fetch|network|timeout|abort|failed|resolve|dns|enotfound|err_name/i.test(text)) {
+    return "signal_bot_relay_unreachable";
+  }
+  return text;
 }
 
 function asMs(value) {
@@ -556,6 +639,18 @@ function addDeliveryEntry(match, channel = BROWSER_NOTIFICATION_CHANNEL) {
   return { entry, duplicate: false };
 }
 
+function relayStatusPatch(patch = {}) {
+  const next = {
+    enabled: false,
+    base_url: DEFAULT_RELAY_URL,
+    ...(state.relay || {}),
+    ...patch,
+  };
+  next.base_url = migrateRelayBaseUrl(next.base_url);
+  state.relay = next;
+  return state.relay;
+}
+
 function billingStatusPatch(patch = {}) {
   const next = {
     checked_at: null,
@@ -592,14 +687,6 @@ function billingStatusPatch(patch = {}) {
 
 function licenseEnforcementEnabled() {
   return LICENSE_RELEASE_MODE === "licensed";
-}
-
-function helperAccessCanBlockMonitoring() {
-  return licenseEnforcementEnabled();
-}
-
-function extensionLocalMonitoringAllowed() {
-  return !helperAccessCanBlockMonitoring();
 }
 
 function freeReleaseEntitlement() {
@@ -647,6 +734,138 @@ async function setOwnerToken(_token) {
   billingStatusPatch({ last_error: "owner_access_removed_use_license_key" });
   await saveStateNow();
   return { ok: false, error: "owner_access_removed_use_license_key", billing: publicBillingState() };
+}
+
+function relayBaseUrl() {
+  return migrateRelayBaseUrl(state.relay?.base_url);
+}
+
+function relayAuthHeaders(session) {
+  return {
+    "x-grpsignal-install-id": session.install_id,
+    "authorization": `Bearer ${session.session_token}`,
+  };
+}
+
+async function ensureRelaySession(forceNew = false, baseUrl = relayBaseUrl()) {
+  const relayUrl = migrateRelayBaseUrl(baseUrl);
+  if (!relayUrl) throw new Error("signal_bot_hosted_relay_missing");
+  if (!forceNew &&
+    state.relay_session?.install_id &&
+    state.relay_session?.session_token &&
+    state.relay_session?.base_url === relayUrl) {
+    return state.relay_session;
+  }
+  const response = await relayFetch(`${relayUrl}/session`, { method: "POST" });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload.ok === false || !payload.session_token) {
+    throw new Error(payload.error || `session_http_${response.status}`);
+  }
+  state.relay_session = { install_id: payload.install_id, session_token: payload.session_token, base_url: relayUrl };
+  relayStatusPatch({ base_url: relayUrl, last_error: null });
+  await saveStateNow();
+  return state.relay_session;
+}
+
+// One-click connect: mint a pairing nonce and return the t.me deep link. The
+// user just taps Start in Telegram; the nonce rides in the link, never typed.
+async function startTelegramPairing() {
+  let lastError = "pairing_failed";
+  let configError = "";
+  const baseUrls = relayCandidateBaseUrls();
+  if (!baseUrls.length) {
+    relayStatusPatch({ last_error: "signal_bot_hosted_relay_missing", last_error_at: new Date().toISOString() });
+    await saveStateNow();
+    return { ok: false, error: "signal_bot_hosted_relay_missing" };
+  }
+  for (const baseUrl of baseUrls) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      let response;
+      let payload = {};
+      try {
+        const session = await ensureRelaySession(attempt > 0, baseUrl);
+        response = await relayFetch(`${baseUrl}/telegram/pairing`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...relayAuthHeaders(session) },
+          body: JSON.stringify({}),
+        });
+        payload = await response.json().catch(() => ({}));
+      } catch (error) {
+        lastError = `${baseUrl}: ${compactError(error)}`;
+        if (state.relay_session?.base_url === baseUrl) state.relay_session = null;
+        break;
+      }
+
+      if (response.status === 401 && attempt === 0) {
+        if (state.relay_session?.base_url === baseUrl) state.relay_session = null;
+        await saveStateNow();
+        continue;
+      }
+      if (!response.ok || payload.ok === false || !payload.bot_start_url) {
+        lastError = payload.error || (payload.bot_username ? "signal_bot_start_link_missing" : "signal_bot_username_missing");
+        if (/telegram_(bot_username|webhook_url)_missing|signal_bot_(username|start_link)_missing/.test(lastError)) {
+          if (!configError) configError = lastError;
+        }
+        break;
+      }
+      relayStatusPatch({ base_url: baseUrl, last_error: null });
+      await saveStateNow();
+      return {
+        ok: true,
+        bot_start_url: payload.bot_start_url,
+        bot_username: payload.bot_username || null,
+        expires_at: payload.expires_at || null,
+      };
+    }
+  }
+  const friendlyError = configError || signalBotConnectionError(lastError);
+  relayStatusPatch({ last_error: friendlyError, last_error_at: new Date().toISOString() });
+  await saveStateNow();
+  return { ok: false, error: friendlyError, detail: lastError };
+}
+
+async function refreshTelegramConnection() {
+  const session = state.relay_session;
+  if (!session?.install_id || !session?.session_token) {
+    return { ok: true, telegram: state.telegram_connection };
+  }
+  const baseUrl = migrateRelayBaseUrl(session.base_url || state.relay?.base_url);
+  if (!baseUrl) {
+    state.relay_session = null;
+    const error = "signal_bot_hosted_relay_missing";
+    relayStatusPatch({ last_error: error, last_error_at: new Date().toISOString() });
+    await saveStateNow();
+    return { ok: false, error, telegram: state.telegram_connection };
+  }
+  const response = await relayFetch(`${baseUrl}/telegram/connection`, {
+    method: "GET",
+    headers: { ...relayAuthHeaders(session) },
+  }).catch((error) => ({ ok: false, _networkError: compactError(error) }));
+  if (response._networkError) {
+    const friendlyError = signalBotConnectionError(response._networkError);
+    relayStatusPatch({ base_url: baseUrl, last_error: friendlyError, last_error_at: new Date().toISOString() });
+    await saveStateNow();
+    return { ok: false, error: friendlyError, telegram: state.telegram_connection };
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    state.relay_session = null;
+    state.telegram_connection = { status: "disconnected", connected: false };
+    await saveStateNow();
+    return { ok: true, telegram: state.telegram_connection };
+  }
+  if (!response.ok || payload.ok === false) {
+    return { ok: false, error: payload.error || `connection_http_${response.status}`, telegram: state.telegram_connection };
+  }
+  if (payload.telegram_poll?.error && payload.telegram?.connected !== true) {
+    return { ok: false, error: payload.telegram_poll.error, telegram: state.telegram_connection };
+  }
+  state.telegram_connection = payload.telegram || { status: "disconnected", connected: false };
+  // Connecting the Signal Bot is the on-switch for Telegram alert delivery.
+  const connected = state.telegram_connection.connected === true || state.telegram_connection.status === "connected";
+  relayStatusPatch({ base_url: baseUrl, enabled: connected, last_error: null });
+  await saveStateNow();
+  return { ok: true, telegram: state.telegram_connection };
 }
 
 function publicBillingState(now = Date.now()) {
@@ -764,6 +983,43 @@ async function startBillingCheckout(plan = "annual") {
   };
 }
 
+function helperPilotFlowUrl() {
+  const helperPort = Number(state.helper?.port) || HELPER_DEFAULT_PORT;
+  const params = new URLSearchParams({
+    source: "extension",
+    activateHelper: "1",
+    helperPort: String(helperPort),
+    extensionInstanceId: ensureExtensionInstanceId(),
+  });
+  return `${HELPER_PILOT_URL}?${params.toString()}`;
+}
+
+async function startHelperPilotFlow() {
+  const url = helperPilotFlowUrl();
+  billingStatusPatch({
+    plan: billingPlan(),
+    checkout_url: url,
+    checked_at: new Date().toISOString(),
+    last_error: null,
+  });
+  addEvent({
+    type: "helper_pilot_flow_opened",
+    status: "info",
+    status_reason: "extension_started_pilot",
+    observed_at: new Date().toISOString(),
+    observed_at_ms: Date.now(),
+  });
+  try {
+    chrome.tabs.create({ url });
+  } catch { }
+  await saveStateNow();
+  return {
+    ok: true,
+    url,
+    billing: publicBillingState(),
+  };
+}
+
 function billingAllowsMonitoring() {
   return !licenseEnforcementEnabled() || publicBillingState().active === true;
 }
@@ -870,24 +1126,106 @@ async function deliverBrowserNotification(entry, match) {
   return entry;
 }
 
-async function enqueueMatchDeliveries(match) {
-  if (helperAccessBlocksMonitoring()) {
-    addEvent({
-      type: "delivery_result",
-      channel: "helper_access",
-      status: "failed",
-      status_reason: "helper_access_required",
-      dedupe_key: deliveryDedupeKey(match),
-      alert_id: deliveryAlertId(match, "helper_access"),
-      group_title: match.group_title,
-      monitor_hash: match.monitor_hash,
-      tab_id: match.tab_id ?? null,
-      observed_at: new Date().toISOString(),
-      observed_at_ms: Date.now(),
-    });
-    scheduleSave();
-    return null;
+function relayAlertPayload(entry) {
+  const billing = publicBillingState();
+  return {
+    license_id: billing.license_id || null,
+    billing_install_id: billing.license_id || billing.device_id || null,
+    entitlement: billing.entitlement,
+    dedupe_key: entry.dedupe_key,
+    alert_id: entry.alert_id,
+    channel: TELEGRAM_RELAY_CHANNEL,
+    created_at: entry.created_at,
+    match: entry.match,
+  };
+}
+
+async function postRelayAlert(entry) {
+  const baseUrl = relayBaseUrl();
+  if (!baseUrl) {
+    return { ok: false, error: "signal_bot_hosted_relay_missing", payload: {} };
   }
+  const billingError = billingExpiredError();
+  if (billingError) {
+    await markBillingError(billingError);
+    return { ok: false, error: billingError, payload: { billing: publicBillingState() } };
+  }
+  const relaySession = state.relay_session?.base_url === baseUrl ? state.relay_session : null;
+  const response = await relayFetch(`${baseUrl}/alert`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...ownerTokenHeader(),
+      ...(relaySession?.install_id && relaySession?.session_token
+        ? relayAuthHeaders(relaySession)
+        : {}),
+    },
+    body: JSON.stringify(relayAlertPayload(entry)),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (payload.billing) billingStatusPatch({ ...payload.billing, checked_at: new Date().toISOString() });
+  if (!response.ok || payload.ok === false) {
+    return { ok: false, error: payload.error || `relay_http_${response.status}`, payload };
+  }
+  return { ok: true, payload };
+}
+
+async function deliverTelegramRelay(entry) {
+  const now = Date.now();
+  entry.attempts = (entry.attempts || 0) + 1;
+  entry.status = "sending";
+  entry.error = null;
+  entry.updated_at = new Date(now).toISOString();
+  entry.updated_at_ms = now;
+
+  let result;
+  try {
+    result = await postRelayAlert(entry);
+  } catch (error) {
+    result = { ok: false, error: compactError(error) };
+  }
+
+  const completedAt = Date.now();
+  entry.updated_at = new Date(completedAt).toISOString();
+  entry.updated_at_ms = completedAt;
+
+  if (result.ok) {
+    entry.status = "delivered";
+    entry.delivered_at = entry.updated_at;
+    entry.delivered_at_ms = completedAt;
+    entry.error = null;
+    entry.relay_delivery = result.payload?.delivery || null;
+    relayStatusPatch({
+      last_error: null,
+      last_delivery_at: entry.delivered_at,
+    });
+  } else {
+    entry.status = "failed";
+    entry.error = result.error || "relay_delivery_failed";
+    relayStatusPatch({
+      last_error: entry.error,
+      last_error_at: entry.updated_at,
+    });
+  }
+
+  addEvent({
+    type: "delivery_result",
+    channel: entry.channel,
+    status: entry.status,
+    status_reason: entry.error || "relay_delivered",
+    dedupe_key: entry.dedupe_key,
+    alert_id: entry.alert_id,
+    group_title: entry.match?.group_title,
+    monitor_hash: entry.match?.monitor_hash,
+    tab_id: entry.match?.tab_id ?? null,
+    observed_at: entry.updated_at,
+    observed_at_ms: completedAt,
+  });
+  scheduleSave();
+  return entry;
+}
+
+async function enqueueMatchDeliveries(match) {
   const billingError = billingExpiredError();
   if (billingError) {
     await markBillingError(billingError);
@@ -914,25 +1252,35 @@ async function enqueueMatchDeliveries(match) {
     if (!browserDuplicate) await deliverBrowserNotification(browserEntry, match);
   }
 
+  if (state.relay?.enabled) {
+    const { entry: relayEntry, duplicate: relayDuplicate } = addDeliveryEntry(match, TELEGRAM_RELAY_CHANNEL);
+    if (!primaryEntry) primaryEntry = relayEntry;
+    if (!relayDuplicate) await deliverTelegramRelay(relayEntry);
+  }
+
   return primaryEntry;
 }
 
 async function retryFailedDeliveries() {
   const failedEntries = (state.delivery_outbox || []).filter((entry) => (
-    entry.channel === BROWSER_NOTIFICATION_CHANNEL &&
+    (entry.channel === BROWSER_NOTIFICATION_CHANNEL || entry.channel === TELEGRAM_RELAY_CHANNEL) &&
     entry.status === "failed"
   ));
 
   for (const entry of failedEntries) {
     entry.status = "queued";
     entry.error = null;
-    await deliverBrowserNotification(entry, {
-      ...(entry.match || {}),
-      keyword: entry.match?.matched_keyword,
-      matched_keyword: entry.match?.matched_keyword,
-      clean_text: entry.match?.text,
-      text: entry.match?.text,
-    });
+    if (entry.channel === TELEGRAM_RELAY_CHANNEL) {
+      await deliverTelegramRelay(entry);
+    } else {
+      await deliverBrowserNotification(entry, {
+        ...(entry.match || {}),
+        keyword: entry.match?.matched_keyword,
+        matched_keyword: entry.match?.matched_keyword,
+        clean_text: entry.match?.text,
+        text: entry.match?.text,
+      });
+    }
   }
 
   await saveStateNow();
@@ -940,9 +1288,11 @@ async function retryFailedDeliveries() {
 }
 
 async function clearExtensionDashboardState() {
+  const relay = state.relay || {};
   const deliverySettings = state.delivery_settings || {};
   const billing = state.billing || {};
   const helper = state.helper || {};
+  const telegramConnection = state.telegram_connection || { status: "disconnected", connected: false };
   const extensionInstanceId = ensureExtensionInstanceId();
   state = {
     monitors: {},
@@ -951,8 +1301,10 @@ async function clearExtensionDashboardState() {
     delivery_outbox: [],
     delivery_archive: {},
     delivery_settings: deliverySettings,
+    relay,
     billing,
     helper,
+    telegram_connection: telegramConnection,
     extension_instance_id: extensionInstanceId,
     events: [],
     updated_at: new Date().toISOString(),
@@ -960,6 +1312,15 @@ async function clearExtensionDashboardState() {
   normalizeState();
   clearHelperHistoryLimitState();
   await saveStateNow();
+}
+
+async function setRelayEnabled(enabled) {
+  relayStatusPatch({
+    enabled: Boolean(enabled),
+    updated_at: new Date().toISOString(),
+  });
+  await saveStateNow();
+  return state.relay;
 }
 
 async function setBrowserNotificationsEnabled(enabled) {
@@ -972,10 +1333,62 @@ async function setBrowserNotificationsEnabled(enabled) {
   return state.delivery_settings;
 }
 
+function latestOwnerPayload() {
+  const match = (state.matches || []).find((item) => {
+    const payload = item?.payload || {};
+    return payload.sender_peer_id || payload.owner_public_link || payload.owner_link || payload.owner_tg_link || payload.owner_tg_resolve_link;
+  });
+  return match?.payload || null;
+}
+
+async function sendRelayTestAlert() {
+  relayStatusPatch({ enabled: true });
+  const now = Date.now();
+  const ownerPayload = latestOwnerPayload();
+  const match = {
+    identity: `relay-test:${now}`,
+    audit_identity: `relay-test:${now}`,
+    delivery_mode: "live",
+    matched_keyword: "test",
+    group_title: "grpsignal Relay Test",
+    monitor_hash: ownerPayload?.public_username ? `#@${ownerPayload.public_username}` : "#relay_test",
+    current_hash: ownerPayload?.public_username ? `#@${ownerPayload.public_username}` : "#relay_test",
+    tab_id: null,
+    window_id: null,
+    url: null,
+    text: ownerPayload ? "Open profile link test using the latest captured sender." : "Relay test alert from the grpsignal extension.",
+    observed_at: new Date(now).toISOString(),
+    payload: {
+      message_id: `relay-test-${now}`,
+      message_time: new Date(now).toISOString(),
+      ...(ownerPayload
+        ? {
+          public_message_id: ownerPayload.public_message_id || null,
+          public_message_link: ownerPayload.public_message_link || null,
+          message_link: ownerPayload.message_link || null,
+          message_link_status: ownerPayload.message_link_status || null,
+          sender_name: ownerPayload.sender_name || null,
+          sender_username: ownerPayload.sender_username || null,
+          sender_peer_id: ownerPayload.sender_peer_id || null,
+          owner_link: ownerPayload.owner_link || null,
+          owner_public_link: ownerPayload.owner_public_link || null,
+          owner_tg_link: ownerPayload.owner_tg_link || null,
+          owner_tg_resolve_link: ownerPayload.owner_tg_resolve_link || null,
+          owner_link_status: ownerPayload.owner_link_status || ownerPayload.dm_link_status || null,
+        }
+        : {}),
+    },
+  };
+  const { entry } = addDeliveryEntry(match, TELEGRAM_RELAY_CHANNEL);
+  const delivered = await deliverTelegramRelay(entry);
+  await saveStateNow();
+  return delivered;
+}
+
 // --- Workspace Helper (local desktop companion) status push ---------------
 // Status reporting to the localhost helper app. Temporary transport failures
-// are recorded without clearing pairing; licensed-release Helper access denial
-// pauses monitoring and local alert delivery.
+// are recorded without clearing pairing; explicit Helper access denial pauses
+// monitoring and local alert delivery.
 
 const helperPushLog = {};
 const HELPER_KEYWORD_WORDS_KEY = "grpsignal_telegram_monitor_keyword_custom_words";
@@ -992,7 +1405,6 @@ let helperCommandPollTimer = null;
 let helperCommandPollInFlight = false;
 let helperTabWakeInFlight = false;
 let helperLastTabWakeAt = 0;
-let helperAccessPauseInFlight = false;
 let helperPairingAttemptSeq = 0;
 
 function parseHelperTermList(value) {
@@ -1511,6 +1923,21 @@ async function runHelperInstanceCommand(command, type, value) {
     await postHelperCommandResult(command, "failed", "Wrong extension instance.");
     return true;
   }
+  if (type === "signal_bot_connect") {
+    const result = await startTelegramPairing();
+    if (result.ok && result.bot_start_url) {
+      await chrome.tabs.create({ url: result.bot_start_url }).catch(() => { });
+      await postHelperCommandResult(command, "opened", "Telegram Signal Bot opened.");
+      return true;
+    }
+    await postHelperCommandResult(command, "failed", result.error || "Signal Bot connection failed.");
+    return true;
+  }
+  if (type === "signal_bot_refresh") {
+    const result = await refreshTelegramConnection();
+    await postHelperCommandResult(command, result.ok ? "refreshed" : "failed", result.error || "Signal Bot status refreshed.");
+    return true;
+  }
   if (type === "set_browser_notifications") {
     await setBrowserNotificationsEnabled(value === "true");
     await postHelperCommandResult(command, "updated", "Browser notification setting updated.");
@@ -1540,6 +1967,11 @@ async function runHelperInstanceCommand(command, type, value) {
   if (type === "clear_extension_dashboard") {
     await clearExtensionDashboardState();
     await postHelperCommandResult(command, "cleared", "Extension dashboard cleared.");
+    return true;
+  }
+  if (type === "set_relay_enabled") {
+    await setRelayEnabled(value === "true");
+    await postHelperCommandResult(command, "updated", "Relay delivery setting updated.");
     return true;
   }
   return false;
@@ -1914,6 +2346,16 @@ function helperExtensionStatusPayload() {
     browserUserAgent: helperBrowserUserAgent(),
     billing: publicBillingState(),
     deliverySettings: state.delivery_settings || {},
+    relay: state.relay || {},
+    telegramConnection: state.telegram_connection || { status: "disconnected", connected: false },
+    signalBot: {
+      connected: Boolean(state.telegram_connection?.connected),
+      label: state.telegram_connection?.telegram_username
+        ? `@${state.telegram_connection.telegram_username}`
+        : state.telegram_connection?.telegram_chat_id_tail
+          ? `…${state.telegram_connection.telegram_chat_id_tail}`
+          : null,
+    },
   };
 }
 
@@ -2023,6 +2465,14 @@ function maybePushHelperStatus(monitor, force = false, options = {}) {
     priceMin: monitor.price_min || "",
     priceMax: monitor.price_max || "",
     lookbackMs: normalizeLookbackMs(monitor.lookback_ms),
+    signalBot: {
+      connected: Boolean(state.telegram_connection?.connected),
+      label: state.telegram_connection?.telegram_username
+        ? `@${state.telegram_connection.telegram_username}`
+        : state.telegram_connection?.telegram_chat_id_tail
+          ? `…${state.telegram_connection.telegram_chat_id_tail}`
+          : null,
+    },
     metrics: {
       matchCount: monitor.match_count || 0,
       helperRecentMatchCount: recentMatches.total,
@@ -2050,72 +2500,17 @@ function applyHelperAccessResponse(data, atIso = new Date().toISOString()) {
     ? atIso
     : state.helper.last_access_required_at || null;
   state.helper.last_license_required_at = state.helper.last_access_required_at;
-  state.helper.monitoring_paused_for_access_at = accessRequired && helperAccessCanBlockMonitoring()
-    ? atIso
-    : null;
-  if (accessRequired && helperAccessCanBlockMonitoring()) {
-    void pauseMonitoringForHelperAccess(helperAccess);
-  }
+  state.helper.monitoring_paused_for_access_at = null;
 }
 
 function helperAccessBlocksMonitoring() {
-  if (extensionLocalMonitoringAllowed()) return false;
-  const access = state.helper?.helper_access || {};
-  return state.helper?.helper_access_required === true ||
-    state.helper?.app_license_required === true ||
-    helperAccessTimestampExpired(access.pilotEndsAt) ||
-    helperAccessTimestampExpired(access.offlineUntil);
+  return false;
 }
 
 function helperAccessTimestampExpired(value) {
   if (!value) return false;
   const timestamp = Date.parse(String(value));
   return Number.isFinite(timestamp) && timestamp <= Date.now();
-}
-
-function helperAccessBlockMessage(access = state.helper?.helper_access) {
-  const reason = String(access?.reason || "");
-  if (reason === "pilot_expired" ||
-    access?.state === "upgrade_required" ||
-    (access?.state === "free_sandbox" && helperAccessTimestampExpired(access?.pilotEndsAt))) {
-    return "Pilot access ended. Open grpsignal account to upgrade.";
-  }
-  return String(access?.message || "grpsignal access is required for Helper-backed monitoring.");
-}
-
-async function pauseMonitoringForHelperAccess(access = state.helper?.helper_access) {
-  if (helperAccessPauseInFlight) return;
-  const entries = Object.entries(state.monitors || {});
-  if (!entries.length) return;
-  helperAccessPauseInFlight = true;
-  const message = helperAccessBlockMessage(access);
-  try {
-    await Promise.all(entries.map(([, monitor]) =>
-      monitor.tab_id == null
-        ? Promise.resolve()
-        : chrome.tabs.sendMessage(monitor.tab_id, {
-          type: "grpsignal_telegram_monitor_deactivate",
-          reason: "helper_access_required",
-        }).catch(() => { })
-    ));
-    for (const [key, monitor] of entries) {
-      addEvent({
-        ...eventBase(monitor),
-        type: "monitor_paused",
-        status: "stopped",
-        status_reason: "helper_access_required",
-        message,
-      });
-      removeMonitorRecord(key, {
-        status: "stopped",
-        statusReason: "helper_access_required",
-      });
-    }
-    state.helper.monitoring_paused_for_access_at = new Date().toISOString();
-    scheduleSave();
-  } finally {
-    helperAccessPauseInFlight = false;
-  }
 }
 
 async function helperPost(payload) {
@@ -2828,7 +3223,19 @@ function getState() {
       browser_notifications_enabled: browserNotificationsEnabled(),
       updated_at: state.delivery_settings?.updated_at || null,
     },
+    relay: {
+      enabled: Boolean(state.relay?.enabled),
+      base_url: state.relay?.base_url || DEFAULT_RELAY_URL,
+      relay_mode: SIGNAL_BOT_RELAY_MODE,
+      hosted_configured: signalBotHostedRelayConfigured(),
+      install_id: state.relay?.install_id || null,
+      last_error: state.relay?.last_error || null,
+      last_error_at: state.relay?.last_error_at || null,
+      last_delivery_at: state.relay?.last_delivery_at || null,
+      updated_at: state.relay?.updated_at || null,
+    },
     billing: publicBillingState(),
+    telegram_connection: state.telegram_connection || { status: "disconnected", connected: false },
     monitors: Object.values(state.monitors || {}),
     now_ms: Date.now(),
   };
@@ -3016,11 +3423,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       if (message?.type === "grpsignal_telegram_monitor_match") {
-        if (helperAccessBlocksMonitoring()) {
-          await pauseMonitoringForHelperAccess();
-          sendResponse({ ok: false, error: "helper_access_required" });
-          return;
-        }
         const match = await recordMatch(message, sender);
         const saveResult = await saveStateNow();
         sendResponse(saveResult.ok
@@ -3030,11 +3432,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       if (message?.type === "grpsignal_telegram_monitor_raw_message") {
-        if (helperAccessBlocksMonitoring()) {
-          await pauseMonitoringForHelperAccess();
-          sendResponse({ ok: false, error: "helper_access_required" });
-          return;
-        }
         const rawMessage = recordRawMessage(message, sender);
         const saveResult = await saveStateNow();
         sendResponse(saveResult.ok
@@ -3058,9 +3455,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      if (message?.type === "grpsignal_telegram_monitor_set_relay_enabled") {
+        const relay = await setRelayEnabled(message.enabled);
+        sendResponse({ ok: true, relay, state: getState() });
+        return;
+      }
+
       if (message?.type === "grpsignal_telegram_monitor_set_browser_notifications_enabled") {
         const deliverySettings = await setBrowserNotificationsEnabled(message.enabled);
         sendResponse({ ok: true, delivery_settings: deliverySettings, state: getState() });
+        return;
+      }
+
+      if (message?.type === "grpsignal_telegram_monitor_relay_test") {
+        const delivery = await sendRelayTestAlert();
+        sendResponse({ ok: delivery.status === "delivered", delivery, state: getState() });
         return;
       }
 
@@ -3087,6 +3496,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      if (message?.type === "grpsignal_telegram_monitor_helper_pilot_start") {
+        const result = await startHelperPilotFlow();
+        sendResponse({ ...result, state: getState() });
+        return;
+      }
+
       if (message?.type === "grpsignal_telegram_monitor_set_helper_pairing") {
         const helper = await setHelperPairing(message);
         sendResponse({ ok: true, helper, state });
@@ -3108,6 +3523,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       if (message?.type === "grpsignal_telegram_monitor_billing_set_owner_token") {
         const result = await setOwnerToken(message.owner_token);
+        sendResponse({ ...result, state: getState() });
+        return;
+      }
+
+      if (message?.type === "grpsignal_telegram_monitor_telegram_pairing_start") {
+        const result = await startTelegramPairing();
+        sendResponse({ ...result, state: getState() });
+        return;
+      }
+
+      if (message?.type === "grpsignal_telegram_monitor_telegram_connection") {
+        const result = await refreshTelegramConnection();
         sendResponse({ ...result, state: getState() });
         return;
       }

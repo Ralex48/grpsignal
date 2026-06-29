@@ -18,8 +18,8 @@ function findNvmrc(startDir) {
 }
 
 function requestedVersion() {
-  if (process.env.GROUPSIGNAL_NODE_VERSION) {
-    return process.env.GROUPSIGNAL_NODE_VERSION.replace(/^v/, "");
+  if (process.env.GRPSIGNAL_NODE_VERSION) {
+    return process.env.GRPSIGNAL_NODE_VERSION.replace(/^v/, "");
   }
 
   const nvmrcPath = findNvmrc(process.cwd());

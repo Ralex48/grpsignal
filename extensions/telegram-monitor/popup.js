@@ -33,8 +33,11 @@ const exportBtn = document.querySelector("#export");
 const retryDeliveryBtn = document.querySelector("#retryDelivery");
 const toggleBrowserAlertsBtn = document.querySelector("#toggleBrowserAlerts");
 const browserNotificationStatusEl = document.querySelector("#browserNotificationStatus");
+const connectTelegramBtn = document.querySelector("#connectTelegram");
+const connectStatusEl = document.querySelector("#connectStatus");
 const billingStatusEl = document.querySelector("#billingStatus");
 const billingHelpEl = document.querySelector("#billingHelp");
+const startPilotAccessBtn = document.querySelector("#startPilotAccess");
 const refreshBillingBtn = document.querySelector("#refreshBilling");
 const startBillingMonthlyBtn = document.querySelector("#startBillingMonthly");
 const startBillingAnnualBtn = document.querySelector("#startBillingAnnual");
@@ -497,6 +500,7 @@ function compactDelivery(entry = {}) {
     attempts: entry.attempts || 0,
     error: entry.error || null,
     notification_id: entry.notification_id || null,
+    relay_delivery: entry.relay_delivery || null,
     created_at: entry.created_at,
     updated_at: entry.updated_at,
     delivered_at: entry.delivered_at || null,
@@ -916,6 +920,13 @@ function buildReport(state) {
     delivery_settings: {
       browser_notifications_enabled: state?.delivery_settings?.browser_notifications_enabled === true,
       updated_at: state?.delivery_settings?.updated_at || null,
+    },
+    relay: {
+      enabled: Boolean(state?.relay?.enabled),
+      base_url: state?.relay?.base_url || null,
+      last_error: state?.relay?.last_error || null,
+      last_error_at: state?.relay?.last_error_at || null,
+      last_delivery_at: state?.relay?.last_delivery_at || null,
     },
     summary: {
       monitors: monitors.length,
@@ -1359,21 +1370,14 @@ function billingActive(billing = {}) {
   return billing.active === true || billing.entitlement?.active === true;
 }
 
-function helperAccessCanBlockMonitoring(billing = lastState?.billing || {}) {
-  return billingLicenseEnforced(billing);
-}
-
-function helperMonitoringBlock(helper = {}, billing = lastState?.billing || {}) {
-  if (!helperAccessCanBlockMonitoring(billing)) {
-    return { blocked: false, message: "", button: "" };
-  }
+function helperMonitoringBlock(helper = {}) {
   const paired = Boolean(helper.enabled && helper.token);
   if (!paired) {
     return {
-      blocked: true,
-      action: "helper_setup",
-      message: t("block.helperSetup"),
-      button: t("button.getConnectHelper"),
+      blocked: false,
+      action: "",
+      message: "",
+      button: "",
     };
   }
   const accessRequired = helper.helper_access_required === true || helper.app_license_required === true;
@@ -1382,7 +1386,7 @@ function helperMonitoringBlock(helper = {}, billing = lastState?.billing || {}) 
   const cachedOfflineExpired = helperAccessTimestampExpired(access.offlineUntil);
   if (!accessRequired && helper.last_push_ok === false) {
     return {
-      blocked: true,
+      blocked: false,
       message: t("block.confirmAccess"),
       button: t("button.openHelper"),
     };
@@ -1392,13 +1396,13 @@ function helperMonitoringBlock(helper = {}, billing = lastState?.billing || {}) 
   const message = String(access.message || "");
   if (reason === "pilot_expired" || access.state === "upgrade_required" || cachedPilotExpired) {
     return {
-      blocked: true,
+      blocked: false,
       message: t("block.pilotEnded"),
       button: t("button.pilotEnded"),
     };
   }
   return {
-    blocked: true,
+    blocked: false,
     message: message || t("block.activateAccess"),
     button: t("button.accessRequired"),
   };
@@ -1408,25 +1412,6 @@ function helperAccessTimestampExpired(value) {
   if (!value) return false;
   const timestamp = Date.parse(String(value));
   return Number.isFinite(timestamp) && timestamp <= Date.now();
-}
-
-function helperAccessActive(access = {}) {
-  return access.active === true || access.monitoringAllowed === true;
-}
-
-function helperAccessHeadline(helper = {}) {
-  const paired = Boolean(helper.enabled && helper.token);
-  const access = helper.helper_access || {};
-  if (!paired) return t("settings.access.helperNotConnected");
-  if (helperAccessActive(access)) {
-    const state = String(access.state || "");
-    if (state === "free_sandbox" || state === "free_sandbox_expiring") return t("billing.freeSandbox");
-    if (state === "active_paid") return t("billing.paid");
-    if (state === "past_due_grace") return t("billing.grace");
-    return t("billing.active");
-  }
-  if (access.reason === "pilot_expired" || access.state === "upgrade_required") return t("block.pilotEnded");
-  return t("settings.access.helperNotActivated");
 }
 
 function billingHeadline(billing = {}) {
@@ -1444,19 +1429,15 @@ function billingHeadline(billing = {}) {
 function renderBilling(state = {}) {
   if (!billingStatusEl) return;
   const billing = state.billing || {};
-  const helper = state.helper || {};
   const entitlement = billing.entitlement || {};
   const status = entitlement.status || "not_checked";
   const owner = billing.owner === true || status === "owner";
   const active = billingActive(billing);
   const enforced = billingLicenseEnforced(billing);
-  const showHelperAccess = enforced && Boolean(helper.enabled || helper.token || helper.helper_access);
-  billingStatusEl.textContent = (showHelperAccess ? helperAccessHeadline(helper) : billingHeadline(billing)) +
+  billingStatusEl.textContent = billingHeadline(billing) +
     (enforced && billing.last_error ? ` (error ${billing.last_error})` : "");
   if (billingHelpEl) {
-    billingHelpEl.textContent = showHelperAccess
-      ? t("settings.access.helperManaged")
-      : enforced
+    billingHelpEl.textContent = enforced
       ? t("billing.managed")
       : t("settings.access.help");
   }
@@ -1469,7 +1450,7 @@ function renderBilling(state = {}) {
     startBillingAnnualBtn.textContent = active && !owner ? t("button.annual") : t("button.openAnnual");
   }
   if (activateBtn) {
-    const helperBlock = helperMonitoringBlock(state.helper || lastState?.helper || {}, billing);
+    const helperBlock = helperMonitoringBlock(state.helper || lastState?.helper || {});
     if (helperBlock.blocked && activateBtn.dataset.active !== "true") return;
     if (!enforced || active) {
       activateBtn.disabled = false;
@@ -1536,6 +1517,8 @@ function supportDiagnosticsText(state = {}) {
     `activeMonitor=${Boolean(activeMonitor)}`,
     `activeMonitorStatus=${activeMonitor ? safeDiagnosticString(effectiveStatus(activeMonitor, Date.now())) : "none"}`,
     `monitorCount=${monitors.length}`,
+    `signalBotStatus=${safeDiagnosticString(state.telegram_connection?.status || "unknown")}`,
+    `relayMode=${safeDiagnosticString(state.relay?.relay_mode || "hosted")}`,
     `updatedAt=${safeDiagnosticString(state.updated_at || "unknown")}`,
   ];
   return lines.join("\n");
@@ -1609,6 +1592,8 @@ function render(state) {
   renderAudit(audit);
   renderMatches(state.matches || []);
   renderEvents(state.events || []);
+  renderRelay(state);
+  renderTelegramConnection(state.telegram_connection);
   renderBilling(state);
   renderDiagnostics(state);
   if (retryDeliveryBtn) retryDeliveryBtn.disabled = delivery.failed === 0;
@@ -1620,7 +1605,7 @@ function updateActivateButton(monitors = []) {
     : monitors.find((monitor) => monitor.tab_id === activeTabId);
   const activeStatus = activeMonitor ? effectiveStatus(activeMonitor, Date.now()) : null;
   const shouldReattach = activeStatus === "silent";
-  const helperBlock = helperMonitoringBlock(lastState?.helper || {}, lastState?.billing || {});
+  const helperBlock = helperMonitoringBlock(lastState?.helper || {});
   const needsTelegramK = !activeMonitor && !isTelegramKUrl(activeTelegramUrl());
   const helperSetupAction = helperBlock.blocked && helperBlock.action === "helper_setup";
   if (openTelegramKBtn) {
@@ -1792,6 +1777,24 @@ async function startBillingCheckout(plan = "annual") {
   button.disabled = false;
 }
 
+async function startHelperPilot() {
+  if (!startPilotAccessBtn) return;
+  startPilotAccessBtn.disabled = true;
+  const previousText = startPilotAccessBtn.textContent;
+  startPilotAccessBtn.textContent = t("account.opening");
+  try {
+    const response = await request({ type: "grpsignal_telegram_monitor_helper_pilot_start" });
+    if (response?.state) render(response.state);
+    activationNotice = response?.ok
+      ? t("account.openedPilot")
+      : t("account.openFailed", { error: response?.error || t("activation.unknown") });
+    setActionStatus(activationNotice, !response?.ok);
+  } finally {
+    startPilotAccessBtn.textContent = previousText;
+    startPilotAccessBtn.disabled = false;
+  }
+}
+
 async function stopMonitor(tabId, label = "this group") {
   if (!Number.isInteger(tabId)) return;
   // Tell that tab's content script to stop, then drop the monitor row.
@@ -1822,10 +1825,10 @@ async function activateCurrentChat() {
     setActionStatus(activationNotice, false);
     return;
   }
-  if (!shouldDeactivate && helperAccessCanBlockMonitoring(billing)) {
+  if (!shouldDeactivate) {
     const accessCheck = await request({ type: "grpsignal_telegram_monitor_helper_access_check" });
     if (accessCheck?.state) render(accessCheck.state);
-    const helperBlock = helperMonitoringBlock(accessCheck?.state?.helper || lastState?.helper || {}, accessCheck?.state?.billing || billing);
+    const helperBlock = helperMonitoringBlock(accessCheck?.state?.helper || lastState?.helper || {});
     if (helperBlock.blocked) {
       activationNotice = helperBlock.message;
       setActionStatus(activationNotice, true);
@@ -2163,8 +2166,8 @@ function renderHelperPairing(helper = {}) {
       helperStatusEl.textContent = t("helper.status.attention");
       helperStatusEl.title = helper.last_push_error || t("helper.status.runningTitle");
       helperStatusEl.dataset.state = "error";
-    } else if (helperAccessRequired && helperAccessCanBlockMonitoring(lastState?.billing || {})) {
-      const helperBlock = helperMonitoringBlock(helper, lastState?.billing || {});
+    } else if (helperAccessRequired) {
+      const helperBlock = helperMonitoringBlock(helper);
       helperStatusEl.textContent = helperBlock.message;
       helperStatusEl.title = t("helper.status.reportsRemain");
       helperStatusEl.dataset.state = "warning";
@@ -2383,8 +2386,145 @@ async function copyDiagnostics() {
   }
 }
 
+function renderTelegramConnection(connection = {}) {
+  if (!connectStatusEl || !connectTelegramBtn) return;
+  const connected = connection?.connected === true || connection?.status === "connected";
+  const relayError = String(lastState?.relay?.last_error || "");
+  const hostedRelayMissing = lastState?.relay?.hosted_configured === false || relayError === "signal_bot_hosted_relay_missing";
+  const configMissing = hostedRelayMissing || signalBotConfigMissing(relayError);
+  const helperUnavailable = relayError === "signal_bot_relay_unreachable";
+  connectStatusEl.classList.toggle("connected", connected);
+  connectTelegramBtn.disabled = configMissing;
+  connectTelegramBtn.title = "";
+  if (connected) {
+    const handle = connection.telegram_username
+      ? `@${connection.telegram_username}`
+      : (connection.telegram_chat_id_tail ? `…${connection.telegram_chat_id_tail}` : "");
+    connectStatusEl.textContent = handle ? t("bot.connectedAs", { handle }) : t("bot.connected");
+    connectTelegramBtn.textContent = t("button.reconnectSignalBot");
+    connectTelegramBtn.classList.remove("primary");
+    connectTelegramBtn.classList.add("btn-subtle");
+  } else if (configMissing) {
+    connectStatusEl.textContent = signalBotErrorMessage({
+      error: hostedRelayMissing ? "signal_bot_hosted_relay_missing" : relayError,
+    });
+    connectTelegramBtn.textContent = t("button.connectSignalBot");
+    connectTelegramBtn.title = t("bot.relayMissing");
+    connectTelegramBtn.classList.add("primary");
+    connectTelegramBtn.classList.remove("btn-subtle");
+  } else if (helperUnavailable) {
+    connectStatusEl.textContent = t("bot.serviceUnavailable");
+    connectTelegramBtn.textContent = t("button.retrySignalBot");
+    connectTelegramBtn.classList.add("primary");
+    connectTelegramBtn.classList.remove("btn-subtle");
+  } else {
+    connectStatusEl.textContent = t("bot.status.notConnected");
+    connectTelegramBtn.textContent = t("button.connectSignalBot");
+    connectTelegramBtn.classList.add("primary");
+    connectTelegramBtn.classList.remove("btn-subtle");
+  }
+}
+
+function signalBotConfigMissing(error = "") {
+  return /telegram_(bot_username|webhook_url)_missing|signal_bot_(hosted_relay|username|start_link)_missing/i.test(String(error || ""));
+}
+
+function signalBotErrorMessage(response = {}) {
+  const error = String(response.error || "unknown error");
+  if (error === "signal_bot_relay_unreachable") {
+    return t("bot.serviceUnavailableLong");
+  }
+  if (error === "signal_bot_hosted_relay_missing") {
+    return t("bot.relayMissing");
+  }
+  if (error === "telegram_bot_username_missing" || error === "signal_bot_username_missing" || error === "signal_bot_start_link_missing") {
+    return t("bot.startMissing");
+  }
+  if (error === "telegram_webhook_url_missing") {
+    return t("bot.configMissing");
+  }
+  return error;
+}
+
+function openBotStartUrl(url) {
+  return new Promise((resolve) => {
+    try {
+      chrome.tabs.create({ url }, () => {
+        const error = chrome.runtime.lastError?.message;
+        resolve(error ? { ok: false, error } : { ok: true });
+      });
+    } catch (error) {
+      resolve({ ok: false, error: error instanceof Error ? error.message : String(error) });
+    }
+  });
+}
+
+async function copyBotStartUrl(url) {
+  try {
+    await navigator.clipboard?.writeText(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+let connectPollTimer = null;
+
+async function pollTelegramConnection(deadline) {
+  const response = await request({ type: "grpsignal_telegram_monitor_telegram_connection" });
+  if (response?.telegram) renderTelegramConnection(response.telegram);
+  if (response?.telegram?.connected === true) {
+    setActionStatus(t("bot.connectedStatus"));
+    return;
+  }
+  if (response?.error) {
+    setActionStatus(t("bot.connectionCheckFailed", { error: signalBotErrorMessage(response) }), true);
+    return;
+  }
+  if (Date.now() < deadline) {
+    connectPollTimer = setTimeout(() => pollTelegramConnection(deadline), 2500);
+  } else {
+    setActionStatus(t("bot.stillNotConnected"), true);
+  }
+}
+
+async function connectTelegram() {
+  if (!connectTelegramBtn) return;
+  if (connectPollTimer) { clearTimeout(connectPollTimer); connectPollTimer = null; }
+  const previousText = connectTelegramBtn.textContent;
+  connectTelegramBtn.disabled = true;
+  connectTelegramBtn.textContent = t("bot.openingShort");
+  setActionStatus(t("bot.opening"));
+  try {
+    const response = await request({ type: "grpsignal_telegram_monitor_telegram_pairing_start" });
+    if (response?.state) render(response.state);
+    if (!response?.ok || !response.bot_start_url) {
+      setActionStatus(t("bot.connectFailed", { error: signalBotErrorMessage(response) }), true);
+      return;
+    }
+    const opened = await openBotStartUrl(response.bot_start_url);
+    if (!opened.ok) {
+      const copied = await copyBotStartUrl(response.bot_start_url);
+      setActionStatus(
+        copied
+          ? t("bot.openCopied")
+          : t("bot.openManual", { url: response.bot_start_url }),
+        true,
+      );
+      return;
+    }
+    setActionStatus(t("bot.opened"));
+    pollTelegramConnection(Date.now() + 90000);
+  } finally {
+    connectTelegramBtn.disabled = false;
+    connectTelegramBtn.textContent = previousText;
+    renderTelegramConnection(lastState?.telegram_connection || {});
+  }
+}
+
 refreshBtn.addEventListener("click", refresh);
 clearBtn.addEventListener("click", clearState);
+connectTelegramBtn?.addEventListener("click", connectTelegram);
 function openSettings(options = {}) {
   if (!settingsPanelEl) return;
   settingsPanelEl.hidden = false;
@@ -2449,6 +2589,7 @@ exportBtn.addEventListener("click", exportReport);
 if (retryDeliveryBtn) retryDeliveryBtn.addEventListener("click", retryFailedDelivery);
 if (toggleBrowserAlertsBtn) toggleBrowserAlertsBtn.addEventListener("click", toggleBrowserAlerts);
 if (refreshBillingBtn) refreshBillingBtn.addEventListener("click", refreshBilling);
+if (startPilotAccessBtn) startPilotAccessBtn.addEventListener("click", startHelperPilot);
 if (startBillingMonthlyBtn) startBillingMonthlyBtn.addEventListener("click", () => startBillingCheckout("monthly"));
 if (startBillingAnnualBtn) startBillingAnnualBtn.addEventListener("click", () => startBillingCheckout("annual"));
 activateBtn.addEventListener("click", activateCurrentChat);
@@ -2482,4 +2623,7 @@ lookbackEl.addEventListener("change", async () => {
 });
 
 loadSettings().then(refresh);
+request({ type: "grpsignal_telegram_monitor_telegram_connection" })
+  .then((response) => { if (response?.telegram) renderTelegramConnection(response.telegram); })
+  .catch(() => { });
 setInterval(refresh, POLL_MS);

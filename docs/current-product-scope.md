@@ -9,6 +9,8 @@ access through their grpsignal account.
 
 - Telegram Web monitoring through the Chrome extension.
 - Per-group keywords, excluded words, price bounds, and match controls.
+- Optional Signal Bot delivery through the hosted grpsignal relay after the
+  user connects the Telegram bot.
 - Workspace Helper as the local desktop app for configuration, source history,
   reports, pairing, signed entitlement storage, and optional AI Review.
 - Website account access for pilot, paid, and lifetime entitlements.
@@ -21,7 +23,6 @@ access through their grpsignal account.
 ## Not Included Now
 
 - Other messaging or social platforms.
-- Bot-based delivery or relay workflows.
 - Extension-side licensing or entitlement signing.
 - Managed AI processing of source content by default.
 - Vertical preset packs as shipped product features.

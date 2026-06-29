@@ -7,9 +7,9 @@
   // or Helper config, not from hidden source defaults.
 
   const MONITOR_VERSION = "v63-hydration-recheck";
-  const existingScript = window.__GROUPALERT_TELEGRAM_MONITOR_CONTENT_SCRIPT__;
+  const existingScript = window.__GRPSIGNAL_TELEGRAM_MONITOR_CONTENT_SCRIPT__;
   if (existingScript?.deactivate) existingScript.deactivate("script-replaced");
-  window.__GROUPALERT_TELEGRAM_MONITOR_CONTENT_SCRIPT__ = { version: MONITOR_VERSION };
+  window.__GRPSIGNAL_TELEGRAM_MONITOR_CONTENT_SCRIPT__ = { version: MONITOR_VERSION };
   const DEBUG = false;
   // Runtime search-term config set from the popup (chrome.storage.local). The
   // matcher uses only terms the user explicitly saved for the current group.
@@ -2382,7 +2382,7 @@
     };
   }
 
-  window.__GROUPALERT_TELEGRAM_MONITOR_CONTENT_SCRIPT__.deactivate = deactivateMonitor;
+  window.__GRPSIGNAL_TELEGRAM_MONITOR_CONTENT_SCRIPT__.deactivate = deactivateMonitor;
 
   function watchActivationMessages() {
     try {

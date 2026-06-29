@@ -1717,7 +1717,7 @@ mod tests {
                 "@privatehandle",
                 "+InviteToken",
                 "id1234567",
-                "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signatureABC123456",
+                "access_token_placeholder",
             ],
             &["spam", "service_role", "anon_key"],
         );
