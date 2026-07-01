@@ -7,7 +7,7 @@ Use this as the last manual gate before a public Chrome Web Store upload or cust
 - `https://grpsignal.com/privacy/` is live and reachable.
 - `https://grpsignal.com/support/` is live and reachable.
 - `https://grpsignal.com/download/` is live and reachable.
-- Privacy copy says monitoring is local-first and clearly describes when data leaves the user's device.
+- Privacy copy says monitoring is local-first and does not claim raw monitored content is never sent when optional Signal Bot alerts are enabled.
 - Support page gives a real contact path and tells users not to send tokens, keys, or raw group content by default.
 - Download page explains the early-access/pilot state and does not expose the wrong artifact.
 
@@ -36,19 +36,22 @@ Use this as the last manual gate before a public Chrome Web Store upload or cust
 - Free pilot staging gate:
   1. Create/approve a free pilot.
   2. Activate Helper with the pilot key.
-  3. Confirm monitoring works.
+  3. Confirm extension local monitoring works and Helper sync works while access is active.
   4. Set `pilot_ends_at` in the staging DB to the past.
   5. Call `license-status` and confirm the signed entitlement returns `upgrade_required`.
-  6. Restart Helper and confirm monitoring pauses.
+  6. Restart Helper and confirm Helper-managed sync/status pauses or reports access required.
   7. Confirm reports/history still view and export.
-  8. Confirm the extension shows the upgrade/account message, not a pairing failure.
-  9. Confirm paid monthly/annual and founding lifetime still monitor.
-  10. Confirm offline grace blocks after `offlineUntil` and allows before it.
+  8. Confirm extension local monitoring does not stop solely because Helper access expired.
+  9. Confirm the extension shows the upgrade/account message, not a pairing failure.
+  10. Confirm paid monthly/annual and founding lifetime still allow Helper sync.
+  11. Confirm offline grace blocks Helper-managed access after `offlineUntil` and allows before it.
 - Local monitoring does not send raw monitored content to Supabase by default.
+- Optional Signal Bot disclosure matches behavior: matched alert text goes through the grpsignal relay and Telegram only after the user connects the bot.
 
 ## Store Upload
 
 - Privacy/support/download URLs are entered in the Chrome Web Store listing.
-- Store listing avoids official Telegram, Chrome, Microsoft, or browser-platform affiliation claims.
+- Store listing avoids official Telegram, Meta, Facebook, Chrome, or Mozilla affiliation claims.
 - Permission justifications match the packaged manifest.
 - Screenshots are current, redacted where needed, and meet current Chrome Web Store dashboard requirements.
+- Microsoft Store Search terms avoid third-party product titles such as `Telegram` and use seven or fewer generic terms.

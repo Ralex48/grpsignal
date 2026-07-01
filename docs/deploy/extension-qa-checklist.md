@@ -2,23 +2,21 @@
 
 ## Package
 
-- Confirm Chrome ZIP exists in `dist/chrome-web-store/`.
-- Confirm Chrome unpacked folder exists at `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.6`.
+- Confirm Chrome ZIP exists at `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.7.zip`.
+- Confirm Edge ZIP exists at `dist/edge-add-ons/grpsignal-telegram-monitor-0.0.7.zip`.
+- Confirm Chrome unpacked folder exists at `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.7`.
 - Confirm Firefox readiness ZIP exists only if Firefox is being reviewed.
 - Open the packaged ZIP and verify `manifest.json` is at the archive root.
 - Verify no `.DS_Store`, `node_modules`, `tools`, `reports`, local config, or secret files are present.
-- For upload, use `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.6.zip`.
-- For store upload builds, set `GRPSIGNAL_EXTENSION_RELEASE=1` and
-  `GRPSIGNAL_SIGNAL_RELAY_URL=https://<project-ref>.functions.supabase.co/signal-relay`.
-  Public source packages without these env vars intentionally keep the placeholder
-  Signal Bot relay disabled.
+- For Chrome upload, use `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.7.zip`.
+- For Edge upload, use `dist/edge-add-ons/grpsignal-telegram-monitor-0.0.7.zip`.
 
 ## Chrome Load Unpacked
 
 - Open `chrome://extensions`.
 - Enable Developer mode.
 - Click "Load unpacked".
-- Select `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.6`.
+- Select `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.7`.
 - Confirm the extension loads without manifest errors.
 - Pin/open the toolbar popup.
 
@@ -27,7 +25,7 @@
 - Popup opens cleanly.
 - Header says `grpsignal Telegram Monitor`.
 - First-run copy is short and explains Telegram monitoring plus optional Helper.
-- The popup should feel public-ready: no developer-beta wording, no official Telegram implication, and no scary automation language.
+- The popup should feel public-ready: no developer-beta wording, no official Telegram/Facebook implication, and no scary automation language.
 - Search term placeholders read `Enter keywords: word1, word2` and `Enter excluded words: word1, word2`.
 
 ## Helper Closed State
@@ -81,23 +79,22 @@ rm -f /tmp/grpsignal-port-17872.pid /tmp/grpsignal-port-17872.log
 - Switch to the wrong group and confirm the popup reports wrong group.
 - Switch back and confirm it returns active.
 
-## Signal Bot Delivery
-
-- Open the popup and confirm the Signal Bot Alerts section is visible without Helper.
-- Click Connect Signal Bot.
-- Confirm Telegram opens to the grpsignal bot start link.
-- Tap Start in Telegram and reopen the extension popup.
-- Confirm the bot status changes to connected and matched posts are delivered to Telegram.
-- If opening the bot in Telegram Web, confirm the already-monitored group tab stays alive and active.
-- Confirm disconnecting or failing Helper does not disable local monitoring or Signal Bot delivery.
-
 ## Recent Loaded Message Scan
 
-- Set scan mode to Live only and confirm previously loaded messages are not scanned.
+- Set scan mode to Live only and confirm old loaded messages are not scanned.
 - Set scan mode to Last 15 minutes and confirm loaded recent matches are found once.
-- Set scan mode to Last 1 hour and confirm earlier loaded matches are found once.
+- Set scan mode to Last 1 hour and confirm older loaded matches are found once.
 - Repeat scans and confirm duplicates are not created or resent.
 - Confirm the copy says unloaded group history is not fetched.
+
+## Signal Bot
+
+- Confirm Signal Bot is shown as optional.
+- Confirm the current private-beta package uses the direct Supabase relay host only because a branded relay endpoint is not live yet.
+- If relay is configured, click Connect signal bot.
+- Confirm a Telegram bot link opens or clear pairing instructions appear.
+- Confirm no bot token appears in extension code or logs.
+- If relay is unavailable, confirm the popup shows a clear error and the button is not a silent no-op.
 
 ## Unsupported Page
 
@@ -135,7 +132,7 @@ rm -f /tmp/grpsignal-port-17872.pid /tmp/grpsignal-port-17872.log
 
 - Open Settings.
 - Expand Support diagnostics.
-- Confirm it shows extension version, Helper state, Signal Bot state, Helper port, paired yes/no, current-tab supported yes/no, content-script alive yes/no, last sync time, and sanitized last error.
+- Confirm it shows extension version, Helper state, Helper port, paired yes/no, current-tab supported yes/no, content-script alive yes/no, last sync time, and sanitized last error.
 - Click Copy diagnostics.
 - Paste into a scratch note and confirm there is no Telegram message text, pairing token, license key, bot token, or private key.
 
@@ -152,7 +149,7 @@ rm -f /tmp/grpsignal-port-17872.pid /tmp/grpsignal-port-17872.log
 ## Privacy and Console
 
 - Confirm local monitoring does not send raw content to Supabase by default.
-- Confirm Supabase relay traffic only appears after the user connects Signal Bot and only for matched alert delivery.
+- Confirm optional Signal Bot sends only matched alert text after user connection.
 - Confirm Helper traffic goes to `127.0.0.1`.
 - Open extension service worker console and Telegram page console.
 - Confirm there are no serious runtime errors.

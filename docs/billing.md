@@ -5,18 +5,18 @@ grpsignal app access is account-based:
 - Users sign in at `grpsignal.com`, choose free pilot, monthly, annual, lifetime, or future AI credits paths, then generate a one-time grpsignal access key.
 - Access keys are stored in Supabase only as hashes.
 - The Workspace Helper activates an access key for one local device and stores an activation token plus a signed entitlement.
-- Browser extensions can monitor Telegram locally and do not create anonymous billing identities, local trial clocks, license keys, or entitlements.
+- Browser extensions can run local Telegram monitoring as a free install. They ask the local Helper for Helper sync/account context and no longer create anonymous billing identities or local trial clocks.
 - AI Review is a separate capability in the signed limits model and may remain disabled until the feature is ready.
 
 ## Runtime Gate
 
-The Helper is the local source of truth for Helper-backed reports, sync, AI Review, and device activation. A successful online activation or refresh returns:
+The Helper is the local source of truth for Helper app access and Helper-managed extension sync. A successful online activation or refresh returns:
 
 - `activationToken`: a per-device token used for future access status checks.
 - `signedEntitlement`: an ES256 signed payload with `state`, `accessPath`, `limits`, `refreshAfter`, `offlineUntil`, and optional `pilotEndsAt` / `expiresAt`.
 - `offlineUntil`: the latest time the cached entitlement may be trusted without another online check.
 
-The browser extension `0.0.6` can monitor Telegram locally without Helper and can deliver matched alerts through the optional Signal Bot relay after the user connects the bot. Helper-backed features require an active signed entitlement. Free pilot access uses the existing `free` / `free_sandbox` path, has `pilot_ends_at`, and resolves to `upgrade_required` after expiry. When Helper access expires, Helper-backed sync and source-history ingestion pause, while saved local reports remain viewable/exportable.
+The browser extension is free to install and does not stop local Telegram monitoring solely because Helper reports access_required. Free pilot access uses the existing `free` / `free_sandbox` path, has `pilot_ends_at`, and resolves to `upgrade_required` after expiry. When access expires, Helper-managed source-status ingestion and Helper-only features can pause, while saved local reports remain viewable/exportable according to Helper behavior.
 
 Signed limits should expose capabilities rather than pricing assumptions:
 
@@ -25,6 +25,7 @@ Signed limits should expose capabilities rather than pricing assumptions:
 - `exports`
 - `ai_review`
 - `local_ai_connection`
+- `signal_bot`
 - `max_devices`
 - `max_sources`
 - `max_matches`
@@ -67,7 +68,8 @@ Frontend callbacks never grant entitlement. They can only call authenticated ser
 - Rotate access key revokes existing device activations immediately.
 - Revoke device clears only that activation.
 - Locking access makes future status checks fail and causes cached entitlements to expire at their signed `offlineUntil`.
-- Helper-backed features should rely on Helper-signed access state instead of local trial clocks or install-only billing state.
+- The old relay owner bypass and anonymous install subscription gate are deprecated; keep relay entitlement enforcement disabled until it is migrated to signed grpsignal entitlements.
+- The relay queue/branded-endpoint migration does not require a Helper update unless Helper licensing calls are intentionally moved to versioned `api.grpsignal.com` endpoints later.
 
 ## Manual Support SQL
 
