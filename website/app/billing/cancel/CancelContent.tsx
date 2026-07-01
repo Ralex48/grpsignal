@@ -3,10 +3,11 @@
 import { SubHeader } from "@/app/components/SubHeader";
 import { Footer } from "@/app/components/Footer";
 import { useLocale } from "@/app/components/LocaleProvider";
+import { localizedPath } from "@/lib/routes";
 import { site } from "@/lib/site";
 
 export function CancelContent() {
-  const { d } = useLocale();
+  const { d, locale } = useLocale();
   return (
     <>
       <SubHeader />
@@ -22,8 +23,8 @@ export function CancelContent() {
             <p className="lede" style={{ margin: "18px auto 0" }}>{d.billing.cancelLede}</p>
 
             <div className="hero-actions" style={{ justifyContent: "center", marginTop: 28 }}>
-              <a className="btn btn-signal" href="/pricing/">{d.billing.backPricing}</a>
-              <a className="btn btn-ghost" href="/early-access/">{d.nav.earlyAccess}</a>
+              <a className="btn btn-signal" href={localizedPath("pricing", locale)}>{d.billing.backPricing}</a>
+              <a className="btn btn-ghost" href={localizedPath("earlyAccess", locale)}>{d.nav.earlyAccess}</a>
               <a className="btn btn-ghost" href={`mailto:${site.support.email}`}>{d.billing.askBtn}</a>
             </div>
             <p className="price-note" style={{ marginTop: 22 }}>{d.billing.changedMind}</p>

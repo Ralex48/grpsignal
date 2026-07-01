@@ -6,10 +6,11 @@ import { Footer } from "@/app/components/Footer";
 import { Check } from "@/app/components/Icons";
 import { useLocale } from "@/app/components/LocaleProvider";
 import { useAuth } from "@/app/components/AuthProvider";
+import { localizedPath } from "@/lib/routes";
 import { site } from "@/lib/site";
 
 export function SuccessContent() {
-  const { d } = useLocale();
+  const { d, locale } = useLocale();
   const { configured, loading, user, capturePayPalOrder } = useAuth();
   const [captureState, setCaptureState] = useState<"idle" | "capturing" | "done" | "error" | "signin">("idle");
   const [captureError, setCaptureError] = useState<string | null>(null);
@@ -32,7 +33,7 @@ export function SuccessContent() {
         setCaptureState("done");
       })
       .catch((error) => {
-        setCaptureError(error instanceof Error ? error.message : d.billing.captureError);
+        setCaptureError(d.billing.captureError);
         setCaptureState("error");
       });
   }, [capturePayPalOrder, captureState, configured, d.billing.captureError, loading, user]);
@@ -68,8 +69,8 @@ export function SuccessContent() {
             </div>
 
             <div className="hero-actions" style={{ justifyContent: "center", marginTop: 28 }}>
-              <a className="btn btn-signal" href="/account/">{d.billing.howBtn}</a>
-              <a className="btn btn-ghost" href="/account/">{d.nav.account}</a>
+              <a className="btn btn-signal" href={localizedPath("account", locale)}>{d.billing.howBtn}</a>
+              <a className="btn btn-ghost" href={localizedPath("account", locale)}>{d.nav.account}</a>
               <a className="btn btn-ghost" href={`mailto:${site.support.email}`}>{d.billing.helpBtn}</a>
             </div>
           </div>

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { safeNextPath } from "@/lib/authRedirect";
+import { localizedPath } from "@/lib/routes";
+import { dirFor, translations, type Locale } from "@/lib/translations";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { Nav } from "../../components/Nav";
 import { Footer } from "../../components/Footer";
@@ -14,10 +16,22 @@ function paramsFromHash(hash: string) {
   return new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
 }
 
-export function CallbackContent() {
+export function CallbackContent({ localeOverride }: { localeOverride?: Locale }) {
   const router = useRouter();
-  const { d } = useLocale();
+  const { d: contextDict, locale, setLocale } = useLocale();
+  const activeLocale = localeOverride ?? locale;
+  const d = localeOverride ? translations[localeOverride] : contextDict;
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!localeOverride) return;
+    setLocale(localeOverride);
+    document.documentElement.lang = localeOverride;
+    document.documentElement.dir = dirFor(localeOverride);
+    try {
+      localStorage.setItem("gs-locale", localeOverride);
+    } catch {}
+  }, [localeOverride, setLocale]);
 
   useEffect(() => {
     const finish = async () => {
@@ -32,7 +46,7 @@ export function CallbackContent() {
         const nextPath = safeNextPath(url.searchParams.get("next"));
         const hash = paramsFromHash(window.location.hash);
         const callbackError = url.searchParams.get("error_description") ?? hash.get("error_description");
-        if (callbackError) throw new Error(callbackError);
+        if (callbackError) throw new Error("callback_error");
 
         const code = url.searchParams.get("code");
         const tokenHash = url.searchParams.get("token_hash") ?? hash.get("token_hash");
@@ -60,22 +74,24 @@ export function CallbackContent() {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
         if (sessionError) throw sessionError;
         if (!sessionData.session) {
-          throw new Error("The sign-in link did not create a session. Request a new link in this same browser, then open that email link here.");
+          throw new Error("session_missing");
         }
 
-        window.history.replaceState(null, "", "/auth/callback/");
-        router.replace(nextPath || "/account/");
+        window.history.replaceState(null, "", localizedPath("authCallback", activeLocale));
+        router.replace(nextPath || localizedPath("account", activeLocale));
       } catch (err) {
-        setError(err instanceof Error ? err.message : d.login.callbackError);
+        setError(err instanceof Error && err.message === "session_missing"
+          ? d.login.callbackSessionMissing
+          : d.login.callbackError);
       }
     };
 
     void finish();
-  }, [d.common.notConfigured, d.login.callbackError, router]);
+  }, [activeLocale, d.common.notConfigured, d.login.callbackError, d.login.callbackSessionMissing, router]);
 
   return (
     <>
-      <Nav active="home" />
+      <Nav active="home" localeOverride={localeOverride} />
       <main className="section">
         <div className="container center-stage">
           <div className="note-card" style={{ maxWidth: 560 }}>
@@ -88,13 +104,13 @@ export function CallbackContent() {
             </p>
             {error && (
               <div className="hero-actions" style={{ justifyContent: "center" }}>
-                <a className="btn btn-signal" href="/login/">{d.nav.login}</a>
+                <a className="btn btn-signal" href={localizedPath("login", activeLocale)}>{d.nav.login}</a>
               </div>
             )}
           </div>
         </div>
       </main>
-      <Footer />
+      <Footer localeOverride={localeOverride} />
     </>
   );
 }

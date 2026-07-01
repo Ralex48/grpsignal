@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { site } from "@/lib/site";
+import { localizedPath } from "@/lib/routes";
+import { translations, type Locale } from "@/lib/translations";
 import { useAuth } from "./AuthProvider";
 import { useLocale } from "./LocaleProvider";
 
@@ -24,8 +26,10 @@ function StateCard({
   );
 }
 
-export function EarlyAccessRequest() {
-  const { d } = useLocale();
+export function EarlyAccessRequest({ localeOverride }: { localeOverride?: Locale }) {
+  const { d: contextDict, locale } = useLocale();
+  const activeLocale = localeOverride ?? locale;
+  const d = localeOverride ? translations[localeOverride] : contextDict;
   const {
     configured,
     loading,
@@ -38,18 +42,6 @@ export function EarlyAccessRequest() {
   const [activating, setActivating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const attemptedActivation = useRef(false);
-  const continuedToHelperActivation = useRef(false);
-  const helperActivationQuery = useMemo(() => {
-    if (typeof window === "undefined") return "";
-    const source = new URLSearchParams(window.location.search);
-    if (source.get("activateHelper") !== "1") return "";
-    const target = new URLSearchParams({ activateHelper: "1" });
-    const helperPort = Number(source.get("helperPort"));
-    if (Number.isInteger(helperPort) && helperPort >= 1024 && helperPort <= 65535) {
-      target.set("helperPort", String(helperPort));
-    }
-    return `?${target.toString()}`;
-  }, []);
 
   const activeEntitlement = entitlements.find((e) => e.status === "active");
   const activeLicense = licenses.find((license) =>
@@ -65,8 +57,9 @@ export function EarlyAccessRequest() {
     try {
       await activatePilotAccess();
     } catch (err) {
-      const message = err instanceof Error ? err.message : d.access.activationError;
-      setError(message === "upgrade_required" ? d.access.upgradeRequired : message);
+      setError(err instanceof Error && err.message === "upgrade_required"
+        ? d.access.upgradeRequired
+        : d.access.activationError);
     } finally {
       setActivating(false);
     }
@@ -83,17 +76,6 @@ export function EarlyAccessRequest() {
       !attemptedActivation.current
     ) {
       void activate();
-    }
-  });
-
-  useEffect(() => {
-    if (
-      helperActivationQuery &&
-      (activeLicense || activeEntitlement) &&
-      !continuedToHelperActivation.current
-    ) {
-      continuedToHelperActivation.current = true;
-      window.location.href = `/account/${helperActivationQuery}`;
     }
   });
 
@@ -116,7 +98,7 @@ export function EarlyAccessRequest() {
       <StateCard
         title={d.login.title}
         body={d.login.lede}
-        cta={<a className="btn btn-signal" href={`/login/?next=${encodeURIComponent(`/early-access/${helperActivationQuery}`)}`}>{d.common.goLogin}</a>}
+        cta={<a className="btn btn-signal" href={`${localizedPath("login", activeLocale)}?next=${encodeURIComponent(localizedPath("earlyAccess", activeLocale))}`}>{d.common.goLogin}</a>}
       />
     );
   }
@@ -126,7 +108,7 @@ export function EarlyAccessRequest() {
       <StateCard
         title={d.access.entitledTitle}
         body={d.common.approvedCopy}
-        cta={<a className="btn btn-ghost" href={`/account/${helperActivationQuery}`}>{d.common.openAccount}</a>}
+        cta={<a className="btn btn-ghost" href={localizedPath("account", activeLocale)}>{d.common.openAccount}</a>}
       />
     );
   }

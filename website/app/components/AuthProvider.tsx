@@ -24,6 +24,7 @@ import {
 } from "@/lib/supabase";
 import { authCallbackUrl } from "@/lib/authRedirect";
 import type { AccessPath, PaymentProvider } from "@/lib/license";
+import type { Locale } from "@/lib/translations";
 
 type AuthContextValue = {
   configured: boolean;
@@ -40,8 +41,8 @@ type AuthContextValue = {
   activations: LicenseActivation[];
   generatedLicenseKey: string | null;
   error: string | null;
-  signInWithGoogle: (nextPath?: string) => Promise<void>;
-  signInWithMagicLink: (email: string, nextPath?: string) => Promise<void>;
+  signInWithGoogle: (nextPath?: string, locale?: Locale) => Promise<void>;
+  signInWithMagicLink: (email: string, nextPath?: string, locale?: Locale) => Promise<void>;
   signOut: () => Promise<void>;
   refreshAccountStatus: () => Promise<void>;
   activatePilotAccess: () => Promise<void>;
@@ -157,7 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refreshAccountStatus();
   }, [refreshAccountStatus]);
 
-  const signInWithGoogle = useCallback(async (nextPath?: string) => {
+  const signInWithGoogle = useCallback(async (nextPath?: string, locale?: Locale) => {
     const supabase = getSupabaseClient();
     if (!supabase) {
       setError("Supabase is not configured.");
@@ -167,13 +168,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error: signInError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: authCallbackUrl(nextPath),
+        redirectTo: authCallbackUrl(nextPath, locale),
       },
     });
     if (signInError) setError(signInError.message);
   }, []);
 
-  const signInWithMagicLink = useCallback(async (email: string, nextPath?: string) => {
+  const signInWithMagicLink = useCallback(async (email: string, nextPath?: string, locale?: Locale) => {
     const supabase = getSupabaseClient();
     if (!supabase) {
       setError("Supabase is not configured.");
@@ -183,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error: signInError } = await supabase.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: authCallbackUrl(nextPath),
+        emailRedirectTo: authCallbackUrl(nextPath, locale),
       },
     });
     if (signInError) throw signInError;

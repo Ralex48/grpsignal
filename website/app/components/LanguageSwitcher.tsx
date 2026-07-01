@@ -3,16 +3,30 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "./LocaleProvider";
 import { locales, translations, type Locale } from "@/lib/translations";
-import { publicPath, type PublicPage } from "@/lib/routes";
+import { localizedPath, type LocalizedPage } from "@/lib/routes";
 
-function currentPublicPage(pathname: string): PublicPage | null {
-  const parts = pathname.split("/").filter(Boolean);
+function currentLocalizedPage(pathname: string): LocalizedPage | null {
+  const parts = pathname.split(/[?#]/)[0].split("/").filter(Boolean);
   const first = parts[0];
   const withoutLocale = first === "ru" || first === "es" || first === "ar" ? parts.slice(1) : parts;
   const page = withoutLocale[0] ?? "";
   if (page === "") return "home";
   if (page === "download" || page === "pricing" || page === "faq") return page;
+  if (page === "login") return "login";
+  if (page === "account") return "account";
+  if (page === "early-access") return "earlyAccess";
   return null;
+}
+
+function localizedSearchForPage(page: LocalizedPage, nextLocale: Locale) {
+  const params = new URLSearchParams(window.location.search);
+  const nextPath = params.get("next");
+  if (page === "login" && nextPath) {
+    const nextPage = currentLocalizedPage(nextPath);
+    if (nextPage) params.set("next", localizedPath(nextPage, nextLocale));
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
 }
 
 export function LanguageSwitcher({ localeOverride }: { localeOverride?: Locale }) {
@@ -42,8 +56,8 @@ export function LanguageSwitcher({ localeOverride }: { localeOverride?: Locale }
   const changeLocale = (next: Locale) => {
     setLocale(next);
     setOpen(false);
-    const page = currentPublicPage(window.location.pathname);
-    if (page) window.location.href = publicPath(page, next);
+    const page = currentLocalizedPage(window.location.pathname);
+    if (page) window.location.href = `${localizedPath(page, next)}${localizedSearchForPage(page, next)}`;
   };
 
   return (

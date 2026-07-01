@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { AccessPath, PaymentProvider } from "@/lib/license";
+import { localizedPath } from "@/lib/routes";
 import { site } from "@/lib/site";
 import { getSupabaseClient } from "@/lib/supabase";
 import { translations, type Locale } from "@/lib/translations";
@@ -60,7 +61,8 @@ function formatUsdAmount(amount: string) {
 }
 
 export function FoundingAccess({ localeOverride }: { localeOverride?: Locale }) {
-  const { d: contextDict } = useLocale();
+  const { d: contextDict, locale } = useLocale();
+  const activeLocale = localeOverride ?? locale;
   const d = localeOverride ? translations[localeOverride] : contextDict;
   const { configured, loading, statusLoading, user, licenses, createCheckout } = useAuth();
   const [busy, setBusy] = useState<string | null>(null);
@@ -118,7 +120,7 @@ export function FoundingAccess({ localeOverride }: { localeOverride?: Locale }) 
       return;
     }
     if (!configured || !user) {
-      window.location.href = "/login/";
+      window.location.href = localizedPath("login", activeLocale);
       return;
     }
     setBusy(`${provider}:${accessPath}`);
@@ -127,7 +129,7 @@ export function FoundingAccess({ localeOverride }: { localeOverride?: Locale }) 
       const url = await createCheckout(provider, accessPath);
       window.location.href = url;
     } catch (err) {
-      setError(err instanceof Error ? err.message : d.pricingPage.checkoutError);
+      setError(d.pricingPage.checkoutError);
     } finally {
       setBusy(null);
     }
@@ -150,7 +152,7 @@ export function FoundingAccess({ localeOverride }: { localeOverride?: Locale }) 
               <b>{d.pricingPage.activeAccountTitle}</b>
               <p>{d.pricingPage.activeAccountBody}</p>
             </div>
-            <a className="btn btn-ghost" href="/account/">{d.pricingPage.activeAccountCta}</a>
+            <a className="btn btn-ghost" href={localizedPath("account", activeLocale)}>{d.pricingPage.activeAccountCta}</a>
           </div>
         )}
 
@@ -175,7 +177,7 @@ export function FoundingAccess({ localeOverride }: { localeOverride?: Locale }) 
                 <div className="pricing-card-action">
                   {pilotRelease ? (
                     isFree ? (
-                      <a className="btn btn-signal btn-lg" href="/early-access/">
+                      <a className="btn btn-signal btn-lg" href={localizedPath("earlyAccess", activeLocale)}>
                         <Zap size={18} /> {path.cta}
                       </a>
                     ) : (
@@ -189,14 +191,14 @@ export function FoundingAccess({ localeOverride }: { localeOverride?: Locale }) 
                     </p>
                   ) : isFree ? (
                     hasPaidCheckoutLock ? (
-                      <a className="btn btn-ghost btn-lg" href="/account/">{d.pricingPage.activeAccountCta}</a>
+                      <a className="btn btn-ghost btn-lg" href={localizedPath("account", activeLocale)}>{d.pricingPage.activeAccountCta}</a>
                     ) : (
-                      <a className="btn btn-signal btn-lg" href="/early-access/">
+                      <a className="btn btn-signal btn-lg" href={localizedPath("earlyAccess", activeLocale)}>
                         <Zap size={18} /> {path.cta}
                       </a>
                     )
                   ) : hasPaidCheckoutLock ? (
-                    <a className="btn btn-ghost btn-lg" href="/account/">{d.pricingPage.activeAccountCta}</a>
+                    <a className="btn btn-ghost btn-lg" href={localizedPath("account", activeLocale)}>{d.pricingPage.activeAccountCta}</a>
                   ) : (
                     <div className="checkout-actions">
                       {paypalEnabled && (
@@ -287,7 +289,7 @@ export function FoundingAccess({ localeOverride }: { localeOverride?: Locale }) 
                     {d.pricingPage.checkingAccount}
                   </p>
                 ) : hasPaidCheckoutLock ? (
-                  <a className="btn btn-ghost btn-lg" href="/account/">{d.pricingPage.activeAccountCta}</a>
+                  <a className="btn btn-ghost btn-lg" href={localizedPath("account", activeLocale)}>{d.pricingPage.activeAccountCta}</a>
                 ) : funding.soldOut ? (
                   <button className="btn btn-ghost btn-lg" type="button" disabled>
                     {d.pricingPage.fundingSoldOut}

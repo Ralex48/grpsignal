@@ -1,15 +1,30 @@
 "use client";
 
+import { dirFor, translations, type Locale } from "@/lib/translations";
+import { useEffect } from "react";
 import { Nav } from "../components/Nav";
 import { Footer } from "../components/Footer";
 import { EarlyAccessRequest } from "../components/EarlyAccessRequest";
 import { useLocale } from "../components/LocaleProvider";
 
-export function EarlyAccessContent() {
-  const { d } = useLocale();
+export function EarlyAccessContent({ localeOverride }: { localeOverride?: Locale }) {
+  const { d: contextDict, locale, setLocale } = useLocale();
+  const activeLocale = localeOverride ?? locale;
+  const d = localeOverride ? translations[localeOverride] : contextDict;
+
+  useEffect(() => {
+    if (!localeOverride) return;
+    setLocale(localeOverride);
+    document.documentElement.lang = localeOverride;
+    document.documentElement.dir = dirFor(localeOverride);
+    try {
+      localStorage.setItem("gs-locale", localeOverride);
+    } catch {}
+  }, [localeOverride, setLocale]);
+
   return (
     <>
-      <Nav active="home" />
+      <Nav active="home" localeOverride={localeOverride} />
       <main>
         <section className="section page-hero">
           <div className="container">
@@ -25,11 +40,11 @@ export function EarlyAccessContent() {
               <p>{d.access.formHelp}</p>
               <p>{d.common.deletion}</p>
             </div>
-            <EarlyAccessRequest />
+            <EarlyAccessRequest localeOverride={localeOverride ?? activeLocale} />
           </div>
         </section>
       </main>
-      <Footer />
+      <Footer localeOverride={localeOverride} />
     </>
   );
 }

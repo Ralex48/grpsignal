@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { safeNextPath } from "@/lib/authRedirect";
+import { localizedPath } from "@/lib/routes";
+import { dirFor, translations, type Locale } from "@/lib/translations";
 import { Nav } from "../components/Nav";
 import { Footer } from "../components/Footer";
 import { useAuth } from "../components/AuthProvider";
@@ -15,8 +17,10 @@ function isRateLimitError(value: string) {
   return /rate limit|too many/i.test(value);
 }
 
-export function LoginContent() {
-  const { d } = useLocale();
+export function LoginContent({ localeOverride }: { localeOverride?: Locale }) {
+  const { d: contextDict, locale, setLocale } = useLocale();
+  const activeLocale = localeOverride ?? locale;
+  const d = localeOverride ? translations[localeOverride] : contextDict;
   const { configured, loading, user, error, signInWithGoogle, signInWithMagicLink } = useAuth();
   const [nextPath, setNextPath] = useState("");
   const [email, setEmail] = useState("");
@@ -27,6 +31,16 @@ export function LoginContent() {
   useEffect(() => {
     setNextPath(safeNextPath(new URLSearchParams(window.location.search).get("next")));
   }, []);
+
+  useEffect(() => {
+    if (!localeOverride) return;
+    setLocale(localeOverride);
+    document.documentElement.lang = localeOverride;
+    document.documentElement.dir = dirFor(localeOverride);
+    try {
+      localStorage.setItem("gs-locale", localeOverride);
+    } catch {}
+  }, [localeOverride, setLocale]);
 
   useEffect(() => {
     if (isSandboxBuyerEmail(email)) {
@@ -48,19 +62,22 @@ export function LoginContent() {
     }
     try {
       setSending(true);
-      await signInWithMagicLink(normalizedEmail, nextPath || undefined);
+      await signInWithMagicLink(normalizedEmail, nextPath || undefined, activeLocale);
       setSent(true);
     } catch (err) {
       const message = err instanceof Error ? err.message : d.login.callbackError;
-      setLocalError(isRateLimitError(message) ? d.login.rateLimitError : message);
+      setLocalError(isRateLimitError(message) ? d.login.rateLimitError : d.login.signInError);
     } finally {
       setSending(false);
     }
   };
 
+  const accountHref = localizedPath("account", activeLocale);
+  const authError = error ? d.login.signInError : null;
+
   return (
     <>
-      <Nav active="home" />
+      <Nav active="home" localeOverride={localeOverride} />
       <main className="section">
         <div className="container auth-layout">
           <div>
@@ -81,11 +98,11 @@ export function LoginContent() {
               <>
                 <h3>{d.login.already}</h3>
                 <p>{user.email}</p>
-                <a className="btn btn-signal" href={nextPath || "/account/"}>{d.common.openAccount}</a>
+                <a className="btn btn-signal" href={nextPath || accountHref}>{d.common.openAccount}</a>
               </>
             ) : (
               <>
-                <button className="btn btn-ghost btn-lg" type="button" onClick={() => void signInWithGoogle(nextPath || undefined)}>
+                <button className="btn btn-ghost btn-lg" type="button" onClick={() => void signInWithGoogle(nextPath || undefined, activeLocale)}>
                   {d.login.google}
                 </button>
 
@@ -112,13 +129,13 @@ export function LoginContent() {
                   </button>
                 </form>
                 {sent && <p className="form-success" aria-live="polite">{d.login.sent}</p>}
-                {(localError || error) && <p className="form-error" aria-live="polite">{localError || error}</p>}
+                {(localError || authError) && <p className="form-error" aria-live="polite">{localError || authError}</p>}
               </>
             )}
           </div>
         </div>
       </main>
-      <Footer />
+      <Footer localeOverride={localeOverride} />
     </>
   );
 }

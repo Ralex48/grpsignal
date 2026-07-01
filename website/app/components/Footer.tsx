@@ -1,7 +1,7 @@
 "use client";
 
 import { site } from "@/lib/site";
-import { publicPath, type PublicPage } from "@/lib/routes";
+import { localizedPath, publicPath, type PublicPage } from "@/lib/routes";
 import { translations, type Locale } from "@/lib/translations";
 import { Logo } from "./Logo";
 import { useLocale } from "./LocaleProvider";
@@ -28,7 +28,7 @@ export function Footer({ localeOverride }: { localeOverride?: Locale }) {
               <li><a href={path("pricing")}>{d.nav.pricing}</a></li>
               <li><a href={path("faq")}>{d.nav.faq}</a></li>
               <li><a href={path("download")}>{d.nav.download}</a></li>
-              <li><a href="/early-access/">{d.nav.earlyAccess}</a></li>
+              <li><a href={localizedPath("earlyAccess", activeLocale)}>{d.nav.earlyAccess}</a></li>
             </ul>
           </div>
           <div>

@@ -2,7 +2,7 @@
 
 import { site } from "@/lib/site";
 import { dirFor, translations, type Locale } from "@/lib/translations";
-import { publicPath } from "@/lib/routes";
+import { localizedPath, publicPath } from "@/lib/routes";
 import { useEffect, useLayoutEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth } from "./AuthProvider";
@@ -78,7 +78,7 @@ function AccessStatusCallout({ locale = "en" }: { locale?: Locale }) {
       <div className="status-card">
         <h3>{d.nav.earlyAccess}</h3>
         <p>{d.common.supportManual}</p>
-        <a className="btn btn-signal" href="/login/?next=/early-access/">{d.common.goLogin}</a>
+        <a className="btn btn-signal" href={`${localizedPath("login", locale)}?next=${encodeURIComponent(localizedPath("earlyAccess", locale))}`}>{d.common.goLogin}</a>
       </div>
     );
   }
@@ -88,7 +88,7 @@ function AccessStatusCallout({ locale = "en" }: { locale?: Locale }) {
       <div className="status-card status-card--ok">
         <h3>{d.access.entitledTitle}</h3>
         <p>{d.common.approvedCopy}</p>
-        <a className="btn btn-ghost" href="/account/">{d.common.openAccount}</a>
+        <a className="btn btn-ghost" href={localizedPath("account", locale)}>{d.common.openAccount}</a>
       </div>
     );
   }
@@ -97,7 +97,7 @@ function AccessStatusCallout({ locale = "en" }: { locale?: Locale }) {
     <div className="status-card">
       <h3>{d.access.activationTitle}</h3>
       <p>{d.access.noRequestBody}</p>
-      <a className="btn btn-signal" href="/early-access/">{d.common.requestSandbox}</a>
+      <a className="btn btn-signal" href={localizedPath("earlyAccess", locale)}>{d.common.requestSandbox}</a>
     </div>
   );
 }
@@ -188,7 +188,7 @@ export function HomePage({ locale = "en" }: { locale?: Locale }) {
               <h2 className="display" style={{ marginTop: 16 }}>{d.home.ctaTitle}</h2>
               <p className="lede">{d.home.ctaLede}</p>
               <div className="hero-actions">
-                <a className="btn btn-on-dark btn-lg" href="/early-access/"><Zap size={18} /> {d.hero.ctaStart}</a>
+                <a className="btn btn-on-dark btn-lg" href={localizedPath("earlyAccess", locale)}><Zap size={18} /> {d.hero.ctaStart}</a>
                 <a className="btn btn-ghost-dark btn-lg" href={publicPath("pricing", locale)}>{d.nav.seePricing}</a>
               </div>
             </div>
@@ -240,9 +240,10 @@ export function DownloadPage({ locale = "en" }: { locale?: Locale }) {
           <div className="grid grid-3">
             {d.download.cards.map((card) => {
               const isDetected = detectedPlatform === card.h;
+              const isExternal = "external" in card && card.external;
               return (
                 <div className={`card platform-card ${isDetected ? "detected-platform" : ""}`} key={card.h}>
-                  <span className={`tag ${card.badge === "Launch build" ? "tag-ok" : ""}`}>
+                  <span className={`tag ${card.badge === "Launch build" || isExternal ? "tag-ok" : ""}`}>
                     {isDetected ? d.download.detectPrefix : card.badge}
                   </span>
                   <span className="ic"><Globe size={22} /></span>
@@ -250,10 +251,15 @@ export function DownloadPage({ locale = "en" }: { locale?: Locale }) {
                   <p>{card.p}</p>
                   {"href" in card && card.href ? (
                     <div className="platform-card-actions">
-                      <a className="btn btn-signal" href={card.href} download>
+                      <a
+                        className="btn btn-signal"
+                        href={card.href}
+                        download={isExternal ? undefined : true}
+                        target={isExternal ? "_blank" : undefined}
+                        rel={isExternal ? "noopener noreferrer" : undefined}
+                      >
                         {card.cta}
                       </a>
-                      {"meta" in card && card.meta ? <span className="platform-meta">{card.meta}</span> : null}
                     </div>
                   ) : null}
                 </div>
@@ -264,24 +270,28 @@ export function DownloadPage({ locale = "en" }: { locale?: Locale }) {
             <h2>{d.download.setupTitle}</h2>
             <p>{d.download.setupBody}</p>
             <div className="browser-extension-actions">
-              {d.download.browserExtensions.map((browser) => (
-                browser.href ? (
+              {d.download.browserExtensions.map((extension) => (
+                extension.href ? (
                   <a
                     className="browser-extension-button"
-                    href={browser.href}
+                    href={extension.href}
+                    key={extension.name}
                     target="_blank"
                     rel="noopener noreferrer"
-                    key={browser.name}
                   >
-                    <span className="browser-extension-name">{browser.name}</span>
-                    <span className="browser-extension-cta">{browser.cta}</span>
-                    <span className="browser-extension-meta">{browser.meta}</span>
+                    <span className="browser-extension-name">{extension.name}</span>
+                    <span className="browser-extension-cta">{extension.cta}</span>
+                    <span className="browser-extension-meta">{extension.meta}</span>
                   </a>
                 ) : (
-                  <span className="browser-extension-button browser-extension-button--disabled" key={browser.name}>
-                    <span className="browser-extension-name">{browser.name}</span>
-                    <span className="browser-extension-cta">{browser.cta}</span>
-                    <span className="browser-extension-meta">{browser.meta}</span>
+                  <span
+                    className="browser-extension-button browser-extension-button--disabled"
+                    key={extension.name}
+                    aria-disabled="true"
+                  >
+                    <span className="browser-extension-name">{extension.name}</span>
+                    <span className="browser-extension-cta">{extension.cta}</span>
+                    <span className="browser-extension-meta">{extension.meta}</span>
                   </span>
                 )
               ))}

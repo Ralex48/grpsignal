@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { site } from "@/lib/site";
 import type { AccessPath, LicenseState } from "@/lib/license";
-import { fmt } from "@/lib/translations";
+import { localizedPath } from "@/lib/routes";
+import { dirFor, fmt, translations, type Locale } from "@/lib/translations";
 import { Nav } from "../components/Nav";
 import { Footer } from "../components/Footer";
 import { useAuth } from "../components/AuthProvider";
@@ -31,46 +32,22 @@ function isFutureDate(value: string | null | undefined) {
   return Number.isFinite(timestamp) && timestamp > Date.now();
 }
 
-const HELPER_DEFAULT_PORT = 17872;
-const HELPER_FALLBACK_PORT_END = 17876;
-
-function isValidHelperPort(value: number) {
-  return Number.isInteger(value) && value >= 1024 && value <= 65535;
-}
-
-function helperPortHintFromParams(params: URLSearchParams) {
-  const port = Number(params.get("helperPort"));
-  return isValidHelperPort(port) ? port : null;
-}
-
-function helperActivationPorts(hintedPort: number | null) {
-  const ports = [HELPER_DEFAULT_PORT];
-  if (hintedPort && !ports.includes(hintedPort)) ports.unshift(hintedPort);
-  for (let port = HELPER_DEFAULT_PORT + 1; port <= HELPER_FALLBACK_PORT_END; port += 1) {
-    if (!ports.includes(port)) ports.push(port);
+async function sendActivationToLocalHelper(activationUrl: string) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 1400);
+  try {
+    const response = await fetch("http://127.0.0.1:17872/local/v1/activation-ticket", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ activationUrl }),
+      signal: controller.signal,
+    });
+    return response.ok;
+  } catch {
+    return false;
+  } finally {
+    window.clearTimeout(timeout);
   }
-  return ports;
-}
-
-async function sendActivationToLocalHelper(activationUrl: string, hintedPort: number | null) {
-  for (const port of helperActivationPorts(hintedPort)) {
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 1400);
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/local/v1/activation-ticket`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ activationUrl }),
-        signal: controller.signal,
-      });
-      if (response.ok) return true;
-    } catch {
-      // Try the next local Helper fallback port.
-    } finally {
-      window.clearTimeout(timeout);
-    }
-  }
-  return false;
 }
 
 function labelFor<T extends string>(value: T | null | undefined, labels: Partial<Record<T, string>>, fallback = "-") {
@@ -85,8 +62,10 @@ function stripeUiEnabled() {
     .includes("stripe");
 }
 
-export function AccountContent() {
-  const { d } = useLocale();
+export function AccountContent({ localeOverride }: { localeOverride?: Locale }) {
+  const { d: contextDict, locale, setLocale } = useLocale();
+  const activeLocale = localeOverride ?? locale;
+  const d = localeOverride ? translations[localeOverride] : contextDict;
   const {
     configured,
     loading,
@@ -110,15 +89,16 @@ export function AccountContent() {
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [showHelperFallback, setShowHelperFallback] = useState(false);
-  const [autoHelperActivationAttempted, setAutoHelperActivationAttempted] = useState(false);
-  const helperActivationIntent = useMemo(() => {
-    if (typeof window === "undefined") return { requested: false, helperPort: null as number | null };
-    const params = new URLSearchParams(window.location.search);
-    return {
-      requested: params.get("activateHelper") === "1",
-      helperPort: helperPortHintFromParams(params),
-    };
-  }, []);
+
+  useEffect(() => {
+    if (!localeOverride) return;
+    setLocale(localeOverride);
+    document.documentElement.lang = localeOverride;
+    document.documentElement.dir = dirFor(localeOverride);
+    try {
+      localStorage.setItem("gs-locale", localeOverride);
+    } catch {}
+  }, [localeOverride, setLocale]);
 
   const activeEntitlement = entitlements.find((item) => item.status === "active");
   const license = licenses[0] ?? null;
@@ -169,8 +149,8 @@ export function AccountContent() {
     try {
       const mode = await rotateLicenseKey();
       setNotice(mode === "generated" ? d.account.keyGenerated : d.account.keyRotated);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not rotate license key.");
+    } catch {
+      setActionError(d.account.rotateKeyError);
     } finally {
       setBusy(null);
     }
@@ -189,8 +169,8 @@ export function AccountContent() {
     try {
       const url = await createCustomerPortal();
       window.location.href = url;
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not open billing portal.");
+    } catch {
+      setActionError(d.account.billingPortalError);
     } finally {
       setBusy(null);
     }
@@ -202,8 +182,8 @@ export function AccountContent() {
     setActionError(null);
     try {
       await revokeDevice(activationId);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not revoke device.");
+    } catch {
+      setActionError(d.account.revokeDeviceError);
     } finally {
       setBusy(null);
     }
@@ -216,7 +196,7 @@ export function AccountContent() {
     setShowHelperFallback(false);
     try {
       const link = await createActivationTicket();
-      const sentToRunningHelper = await sendActivationToLocalHelper(link.activationUrl, helperActivationIntent.helperPort);
+      const sentToRunningHelper = await sendActivationToLocalHelper(link.activationUrl);
       if (sentToRunningHelper) {
         setNotice(d.account.helperActivationSent);
       } else {
@@ -224,29 +204,16 @@ export function AccountContent() {
         setShowHelperFallback(true);
         setNotice(d.account.helperActivationOpened);
       }
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not create a Helper activation link.");
+    } catch {
+      setActionError(d.account.helperActivationError);
     } finally {
       setBusy(null);
     }
   };
 
-  useEffect(() => {
-    if (
-      !helperActivationIntent.requested ||
-      autoHelperActivationAttempted ||
-      busy ||
-      !helperCanActivate
-    ) {
-      return;
-    }
-    setAutoHelperActivationAttempted(true);
-    void activateHelper();
-  });
-
   return (
     <>
-      <Nav />
+      <Nav localeOverride={localeOverride} />
       <main className="section">
         <div className="container account-layout">
           <div>
@@ -267,7 +234,7 @@ export function AccountContent() {
               <div className="account-signed-out">
                 <h3>{d.account.signedOut}</h3>
                 <p>{d.account.signedOutBody}</p>
-                <a className="btn btn-signal" href="/login/">{d.common.goLogin}</a>
+                <a className="btn btn-signal" href={localizedPath("login", activeLocale)}>{d.common.goLogin}</a>
               </div>
             ) : (
               <>
@@ -293,7 +260,7 @@ export function AccountContent() {
                       </p>
                     </div>
                     <div className="account-section-actions">
-                      <a className="btn btn-ghost btn-sm" href="/download/">{d.account.downloadHelper}</a>
+                      <a className="btn btn-ghost btn-sm" href={localizedPath("download", activeLocale)}>{d.account.downloadHelper}</a>
                       <button
                         className="btn btn-signal btn-sm"
                         type="button"
@@ -391,8 +358,8 @@ export function AccountContent() {
                 </div>
 
                 <div className="hero-actions" style={{ justifyContent: "flex-start" }}>
-                  {!request && !accountAccessActive && <a className="btn btn-signal" href="/early-access/">{d.common.requestSandbox}</a>}
-                  <a className="btn btn-ghost" href="/pricing/">{d.nav.pricing}</a>
+                  {!request && !accountAccessActive && <a className="btn btn-signal" href={localizedPath("earlyAccess", activeLocale)}>{d.common.requestSandbox}</a>}
+                  <a className="btn btn-ghost" href={localizedPath("pricing", activeLocale)}>{d.nav.pricing}</a>
                   <a className="btn btn-ghost" href={`mailto:${site.support.email}`}>{d.common.supportEmail}</a>
                   <button className="btn btn-ghost" type="button" onClick={() => void signOut()}>{d.common.signOut}</button>
                 </div>
@@ -403,7 +370,7 @@ export function AccountContent() {
           </div>
         </div>
       </main>
-      <Footer />
+      <Footer localeOverride={localeOverride} />
     </>
   );
 }

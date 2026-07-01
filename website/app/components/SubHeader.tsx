@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { publicPath } from "@/lib/routes";
+import { localizedPath, publicPath } from "@/lib/routes";
 import { Logo } from "./Logo";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useLocale } from "./LocaleProvider";
@@ -15,7 +15,7 @@ export function SubHeader() {
         <Link href={publicPath("home", locale)} aria-label={d.a11y.home}><Logo /></Link>
         <div className="nav-cta">
           <LanguageSwitcher />
-          <a className="btn btn-ghost" href="/early-access/">{d.nav.get}</a>
+          <a className="btn btn-ghost" href={localizedPath("earlyAccess", locale)}>{d.nav.get}</a>
         </div>
       </div>
     </header>

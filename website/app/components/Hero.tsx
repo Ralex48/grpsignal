@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { site } from "@/lib/site";
+import { localizedPath } from "@/lib/routes";
 import { fmt } from "@/lib/translations";
 import { useLocale } from "./LocaleProvider";
 import { translations, type Locale } from "@/lib/translations";
@@ -97,14 +98,17 @@ export function Hero({ localeOverride }: { localeOverride?: Locale }) {
               {d.hero.eyebrow}
             </span>
             <h1 className="display reveal" style={{ animationDelay: "0.2s" }}>
-              {d.hero.title1}<br /> {d.hero.title2}<em>{d.hero.titleEm}</em>.
+              <span className="hero-title-line hero-title-brand" dir="ltr">{d.hero.title1}</span>
+              <span className="hero-title-line">
+                {d.hero.title2}<em>{d.hero.titleEm}</em>.
+              </span>
             </h1>
             <p className="hero-lede reveal" style={{ animationDelay: "0.28s" }}>
               {d.hero.lede}
             </p>
 
             <div className="hero-actions reveal" style={{ animationDelay: "0.36s" }}>
-              <a className="btn btn-on-dark btn-lg" href="/early-access/">
+              <a className="btn btn-on-dark btn-lg" href={localizedPath("earlyAccess", activeLocale)}>
                 <Zap size={18} /> {fmt(d.hero.ctaStart, { days })}
               </a>
               <a className="btn btn-ghost-dark btn-lg" href="#how">{d.hero.ctaHow}</a>
