@@ -2,7 +2,7 @@ try {
   importScripts("browser-compat.js", "keyword-filter-config.js");
 } catch { }
 
-const STORAGE_KEY = "grpsignal_telegram_monitor_watchdog_v1";
+const STORAGE_KEY = "groupalert_telegram_monitor_watchdog_v1";
 const MAX_MATCHES = 3000;
 const MAX_RAW_MESSAGES = 3000;
 const MAX_EVENTS = 500;
@@ -17,7 +17,7 @@ const DEFAULT_BROWSER_NOTIFICATIONS_ENABLED = false;
 const TELEGRAM_RELAY_CHANNEL = "telegram_relay";
 const NOTIFICATION_ICON_PATH = "icons/telegram-signal-128.png";
 const SIGNAL_BOT_RELAY_MODE = "hosted";
-const HOSTED_RELAY_URL = "https://example-project-ref.functions.supabase.co/signal-relay";
+const HOSTED_RELAY_URL = "https://ycqlbpapfzdynjlcwuye.functions.supabase.co/signal-relay";
 const DEV_RELAY_URLS = ["http://127.0.0.1:8787", "http://localhost:8787"];
 const DEFAULT_RELAY_URL = HOSTED_RELAY_URL;
 const RELAY_FETCH_TIMEOUT_MS = 8000;
@@ -32,7 +32,7 @@ const HELPER_RECENT_MATCH_PAYLOAD_BUDGET_BYTES = 48 * 1024;
 const HELPER_RECENT_MATCH_TEXT_LIMIT = 12000;
 const HELPER_RECENT_MATCH_COMPACT_TEXT_LIMIT = 800;
 const TELEGRAM_WEB_TAB_URLS = ["https://web.telegram.org/k/*", "https://web.telegram.org/a/*"];
-const KeywordFilterConfig = globalThis.GrpSignalKeywordFilterConfig;
+const KeywordFilterConfig = globalThis.GroupAlertKeywordFilterConfig;
 const HELPER_PILOT_URL = "https://grpsignal.com/early-access/";
 // Free public release: monitoring and delivery do not require a license.
 // Flip this to "licensed" only if extension-local licensing is reintroduced;
@@ -206,18 +206,13 @@ function normalizeRelayBaseUrl(value) {
   return String(value || "").trim().replace(/\/+$/, "");
 }
 
-function signalBotRelayUrlIsPlaceholder(value) {
-  const normalized = normalizeRelayBaseUrl(value);
-  return !normalized || normalized.includes("example-project-ref.functions.supabase.co");
-}
-
 function relayDevModeEnabled() {
   return SIGNAL_BOT_RELAY_MODE === "dev";
 }
 
 function hostedRelayUrls() {
   const normalized = normalizeRelayBaseUrl(HOSTED_RELAY_URL);
-  return normalized && !signalBotRelayUrlIsPlaceholder(normalized) ? [normalized] : [];
+  return normalized ? [normalized] : [];
 }
 
 function signalBotHostedRelayConfigured() {
@@ -231,11 +226,8 @@ function isDevRelayUrl(value) {
 
 function migrateRelayBaseUrl(value) {
   const normalized = normalizeRelayBaseUrl(value);
-  const fallback = signalBotRelayUrlIsPlaceholder(DEFAULT_RELAY_URL)
-    ? ""
-    : normalizeRelayBaseUrl(DEFAULT_RELAY_URL);
+  const fallback = normalizeRelayBaseUrl(DEFAULT_RELAY_URL);
   if (!normalized) return fallback;
-  if (signalBotRelayUrlIsPlaceholder(normalized)) return fallback;
   if (!relayDevModeEnabled() && isDevRelayUrl(normalized)) return fallback;
   if (relayDevModeEnabled() && isDevRelayUrl(normalized)) return normalized;
   if (hostedRelayUrls().includes(normalized)) return normalized;
@@ -750,7 +742,7 @@ function relayBaseUrl() {
 
 function relayAuthHeaders(session) {
   return {
-    "x-grpsignal-install-id": session.install_id,
+    "x-groupalert-install-id": session.install_id,
     "authorization": `Bearer ${session.session_token}`,
   };
 }
@@ -928,7 +920,7 @@ async function refreshBillingStatus() {
   try {
     const response = await fetch(helperEndpoint("/local/v1/license/status"), {
       method: "GET",
-      headers: { "X-GrpSignal-Token": helper.token },
+      headers: { "X-GroupSignal-Token": helper.token },
       signal: AbortSignal.timeout(3000),
     });
     const payload = await response.json().catch(() => ({}));
@@ -1399,9 +1391,9 @@ async function sendRelayTestAlert() {
 // monitoring and local alert delivery.
 
 const helperPushLog = {};
-const HELPER_KEYWORD_WORDS_KEY = "grpsignal_telegram_monitor_keyword_custom_words";
-const HELPER_NEGATIVE_WORDS_KEY = "grpsignal_telegram_monitor_keyword_negative_words";
-const HELPER_KEYWORD_CONFIG_BY_HASH_KEY = "grpsignal_telegram_monitor_keyword_config_by_hash_v1";
+const HELPER_KEYWORD_WORDS_KEY = "groupalert_telegram_monitor_keyword_custom_words";
+const HELPER_NEGATIVE_WORDS_KEY = "groupalert_telegram_monitor_keyword_negative_words";
+const HELPER_KEYWORD_CONFIG_BY_HASH_KEY = "groupalert_telegram_monitor_keyword_config_by_hash_v1";
 let helperActiveTerms = null;
 let helperNegativeTerms = null;
 const HELPER_COMMAND_WAIT_MS = 25000;
@@ -1557,7 +1549,7 @@ function retireDuplicateMonitors(scope, keepKey) {
     if (key === keepKey) continue;
     if (monitor.tab_id != null) {
       try {
-        chrome.tabs.sendMessage(monitor.tab_id, { type: "grpsignal_telegram_monitor_deactivate" });
+        chrome.tabs.sendMessage(monitor.tab_id, { type: "groupalert_telegram_monitor_deactivate" });
       } catch { }
     }
     removeMonitorRecord(key, {
@@ -1623,7 +1615,7 @@ async function discoverHelperPort() {
       const response = await fetch(helperEndpoint("/local/v1/health", port), {
         method: "GET",
         headers: {
-          "X-GrpSignal-Token": helper.token,
+          "X-GroupSignal-Token": helper.token,
         },
         signal: AbortSignal.timeout(HELPER_DISCOVERY_TIMEOUT_MS),
       });
@@ -1737,7 +1729,7 @@ async function postHelperCommandResult(command, status, message = "") {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-GrpSignal-Token": helper.token,
+      "X-GroupSignal-Token": helper.token,
     },
     body,
     signal: AbortSignal.timeout(3000),
@@ -1793,7 +1785,7 @@ function rememberHelperPendingStart(command, target) {
 async function activateHelperTab(tabId, command, target, message = "Monitoring started.") {
   try {
     await chrome.tabs.sendMessage(tabId, {
-      type: "grpsignal_telegram_monitor_activate",
+      type: "groupalert_telegram_monitor_activate",
       lookback_ms: 0,
     });
     await postHelperCommandResult(command, "started", message);
@@ -1921,7 +1913,7 @@ async function applyLookbackToTarget(target, lookbackMs) {
   const tabId = await helperTabIdForTarget(target);
   if (tabId == null) return;
   await chrome.tabs.sendMessage(tabId, {
-    type: "grpsignal_telegram_monitor_set_lookback",
+    type: "groupalert_telegram_monitor_set_lookback",
     lookback_ms: normalizeLookbackMs(lookbackMs),
   }).catch(() => { });
 }
@@ -2095,7 +2087,7 @@ async function applyHelperCommands(commands) {
             monitor.tab_id == null
               ? Promise.resolve()
               : chrome.tabs.sendMessage(monitor.tab_id, {
-                type: "grpsignal_telegram_monitor_deactivate",
+                type: "groupalert_telegram_monitor_deactivate",
               }).catch(() => { })
           ));
         } catch { }
@@ -2533,7 +2525,7 @@ async function helperPost(payload) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-GrpSignal-Token": helper.token,
+      "X-GroupSignal-Token": helper.token,
     },
     body: JSON.stringify(bodyPayload),
     signal: AbortSignal.timeout(3000),
@@ -2620,7 +2612,7 @@ async function pollHelperCommands() {
     const send = (port) => fetch(helperEndpoint(commandPath, port), {
       method: "GET",
       headers: {
-        "X-GrpSignal-Token": helper.token,
+        "X-GroupSignal-Token": helper.token,
       },
       signal: AbortSignal.timeout(HELPER_COMMAND_WAIT_MS + 5000),
     });
@@ -2658,7 +2650,7 @@ async function pollHelperCommands() {
 
 // With zero monitors running there are no status pushes, so a paired
 // extension checks in every 30s purely to pick up queued helper commands.
-const HELPER_HELLO_ALARM = "grpsignal_helper_hello";
+const HELPER_HELLO_ALARM = "groupalert_helper_hello";
 
 function helperHello() {
   helperPost({
@@ -2734,7 +2726,7 @@ async function requestTelegramSnapshot(tab, helperPushOptions = {}) {
   if (tab?.id == null) return false;
   try {
     const response = await chrome.tabs.sendMessage(tab.id, {
-      type: "grpsignal_telegram_monitor_snapshot",
+      type: "groupalert_telegram_monitor_snapshot",
     });
     if (!response?.ok || !response.snapshot) return false;
     const scope = monitorScopeFromPayload(response.snapshot);
@@ -3310,7 +3302,7 @@ async function deactivateMonitorRecordsForTab(tabId, options = {}) {
     entry.tab_id == null
       ? Promise.resolve()
       : chrome.tabs.sendMessage(entry.tab_id, {
-        type: "grpsignal_telegram_monitor_deactivate",
+        type: "groupalert_telegram_monitor_deactivate",
       }).catch(() => { })
   ));
 
@@ -3418,19 +3410,19 @@ if (chrome.notifications?.onClicked) {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   stateLoaded
     .then(async () => {
-      if (message?.type === "grpsignal_telegram_monitor_monitor") {
+      if (message?.type === "groupalert_telegram_monitor_monitor") {
         sendResponse({ ok: true, monitor: upsertMonitor(message, sender) });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_boot") {
+      if (message?.type === "groupalert_telegram_monitor_boot") {
         const decision = autoAttachDecision(message, sender);
         sendResponse(decision);
         void rememberHelperTab(message, sender);
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_match") {
+      if (message?.type === "groupalert_telegram_monitor_match") {
         const match = await recordMatch(message, sender);
         const saveResult = await saveStateNow();
         sendResponse(saveResult.ok
@@ -3439,7 +3431,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_raw_message") {
+      if (message?.type === "groupalert_telegram_monitor_raw_message") {
         const rawMessage = recordRawMessage(message, sender);
         const saveResult = await saveStateNow();
         sendResponse(saveResult.ok
@@ -3448,7 +3440,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_get_state") {
+      if (message?.type === "groupalert_telegram_monitor_get_state") {
         await pruneClosedTabMonitors();
         if (state.helper?.enabled && state.helper?.token) {
           void wakeExistingTelegramTabs("popup_state");
@@ -3457,37 +3449,37 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_retry_failed_delivery") {
+      if (message?.type === "groupalert_telegram_monitor_retry_failed_delivery") {
         const result = await retryFailedDeliveries();
         sendResponse({ ok: true, result, state: getState() });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_set_relay_enabled") {
+      if (message?.type === "groupalert_telegram_monitor_set_relay_enabled") {
         const relay = await setRelayEnabled(message.enabled);
         sendResponse({ ok: true, relay, state: getState() });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_set_browser_notifications_enabled") {
+      if (message?.type === "groupalert_telegram_monitor_set_browser_notifications_enabled") {
         const deliverySettings = await setBrowserNotificationsEnabled(message.enabled);
         sendResponse({ ok: true, delivery_settings: deliverySettings, state: getState() });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_relay_test") {
+      if (message?.type === "groupalert_telegram_monitor_relay_test") {
         const delivery = await sendRelayTestAlert();
         sendResponse({ ok: delivery.status === "delivered", delivery, state: getState() });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_billing_status") {
+      if (message?.type === "groupalert_telegram_monitor_billing_status") {
         const result = await refreshBillingStatus();
         sendResponse({ ...result, state: getState() });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_helper_access_check") {
+      if (message?.type === "groupalert_telegram_monitor_helper_access_check") {
         const result = await helperPost({
           source: "telegram",
           groupUrl: "",
@@ -3498,56 +3490,56 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_billing_checkout") {
+      if (message?.type === "groupalert_telegram_monitor_billing_checkout") {
         const result = await startBillingCheckout(message.plan);
         sendResponse({ ...result, state: getState() });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_helper_pilot_start") {
+      if (message?.type === "groupalert_telegram_monitor_helper_pilot_start") {
         const result = await startHelperPilotFlow();
         sendResponse({ ...result, state: getState() });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_set_helper_pairing") {
+      if (message?.type === "groupalert_telegram_monitor_set_helper_pairing") {
         const helper = await setHelperPairing(message);
         sendResponse({ ok: true, helper, state });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_helper_pair_start") {
+      if (message?.type === "groupalert_telegram_monitor_helper_pair_start") {
         // Kick off the handshake; the popup tracks pairing_status via state.
         pairWithHelper(message.helper_port);
         sendResponse({ ok: true, helper: { ...state.helper, pairing_status: "waiting" } });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_helper_resync") {
+      if (message?.type === "groupalert_telegram_monitor_helper_resync") {
         const helper = await resyncHelperMonitors();
         sendResponse({ ok: Boolean(helper?.enabled && helper?.token), helper, state: getState() });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_billing_set_owner_token") {
+      if (message?.type === "groupalert_telegram_monitor_billing_set_owner_token") {
         const result = await setOwnerToken(message.owner_token);
         sendResponse({ ...result, state: getState() });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_telegram_pairing_start") {
+      if (message?.type === "groupalert_telegram_monitor_telegram_pairing_start") {
         const result = await startTelegramPairing();
         sendResponse({ ...result, state: getState() });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_telegram_connection") {
+      if (message?.type === "groupalert_telegram_monitor_telegram_connection") {
         const result = await refreshTelegramConnection();
         sendResponse({ ...result, state: getState() });
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_deactivate_monitor") {
+      if (message?.type === "groupalert_telegram_monitor_deactivate_monitor") {
         const tabId = sender?.tab?.id ?? message.tab_id;
         const removed = tabId != null
           ? await deactivateMonitorRecordsForTab(tabId, {
@@ -3562,7 +3554,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
-      if (message?.type === "grpsignal_telegram_monitor_clear_state") {
+      if (message?.type === "groupalert_telegram_monitor_clear_state") {
         await clearExtensionDashboardState();
         sendResponse({ ok: true, state: getState() });
         return;

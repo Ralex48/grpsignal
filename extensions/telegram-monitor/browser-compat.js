@@ -1,7 +1,7 @@
-(function installGrpsignalBrowserCompat() {
+(function installGroupSignalBrowserCompat() {
   const chromeApi = globalThis.chrome;
   const browserApi = globalThis.browser;
-  if (!chromeApi || !browserApi || chromeApi.__grpsignalCompatInstalled) return;
+  if (!chromeApi || !browserApi || chromeApi.__groupSignalCompatInstalled) return;
 
   function child(root, path) {
     return path.reduce((value, key) => value?.[key], root);
@@ -14,13 +14,13 @@
     const browserParent = child(browserApi, parentPath);
     const original = chromeParent?.[methodName];
     const browserMethod = browserParent?.[methodName];
-    if (typeof original !== "function" || original.__grpsignalCompatWrapped) return;
+    if (typeof original !== "function" || original.__groupSignalCompatWrapped) return;
     const promiseMethod =
       typeof browserMethod === "function" && browserMethod !== original && browserParent !== chromeParent
         ? browserMethod
         : null;
 
-    const wrapped = function grpsignalCompatMethod(...args) {
+    const wrapped = function groupSignalCompatMethod(...args) {
       if (typeof args[args.length - 1] === "function") {
         return original.apply(chromeParent, args);
       }
@@ -56,7 +56,7 @@
         }
       });
     };
-    wrapped.__grpsignalCompatWrapped = true;
+    wrapped.__groupSignalCompatWrapped = true;
     chromeParent[methodName] = wrapped;
   }
 
@@ -77,6 +77,6 @@
   ].forEach(patch);
 
   try {
-    chromeApi.__grpsignalCompatInstalled = true;
+    chromeApi.__groupSignalCompatInstalled = true;
   } catch { }
 })();

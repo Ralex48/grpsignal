@@ -7,19 +7,19 @@
   // or Helper config, not from hidden source defaults.
 
   const MONITOR_VERSION = "v63-hydration-recheck";
-  const existingScript = window.__GRPSIGNAL_TELEGRAM_MONITOR_CONTENT_SCRIPT__;
+  const existingScript = window.__GROUPALERT_TELEGRAM_MONITOR_CONTENT_SCRIPT__;
   if (existingScript?.deactivate) existingScript.deactivate("script-replaced");
-  window.__GRPSIGNAL_TELEGRAM_MONITOR_CONTENT_SCRIPT__ = { version: MONITOR_VERSION };
+  window.__GROUPALERT_TELEGRAM_MONITOR_CONTENT_SCRIPT__ = { version: MONITOR_VERSION };
   const DEBUG = false;
   // Runtime search-term config set from the popup (chrome.storage.local). The
   // matcher uses only terms the user explicitly saved for the current group.
-  const KEYWORD_WORDS_KEY = "grpsignal_telegram_monitor_keyword_custom_words";
-  const KEYWORD_MATCH_MODE_KEY = "grpsignal_telegram_monitor_keyword_match_mode";
-  const KEYWORD_NEGATIVE_WORDS_KEY = "grpsignal_telegram_monitor_keyword_negative_words";
-  const KEYWORD_CONFIG_BY_HASH_KEY = "grpsignal_telegram_monitor_keyword_config_by_hash_v1";
-  const PRICE_MIN_KEY = "grpsignal_telegram_monitor_price_min";
-  const PRICE_MAX_KEY = "grpsignal_telegram_monitor_price_max";
-  const KeywordFilterConfig = globalThis.GrpSignalKeywordFilterConfig;
+  const KEYWORD_WORDS_KEY = "groupalert_telegram_monitor_keyword_custom_words";
+  const KEYWORD_MATCH_MODE_KEY = "groupalert_telegram_monitor_keyword_match_mode";
+  const KEYWORD_NEGATIVE_WORDS_KEY = "groupalert_telegram_monitor_keyword_negative_words";
+  const KEYWORD_CONFIG_BY_HASH_KEY = "groupalert_telegram_monitor_keyword_config_by_hash_v1";
+  const PRICE_MIN_KEY = "groupalert_telegram_monitor_price_min";
+  const PRICE_MAX_KEY = "groupalert_telegram_monitor_price_max";
+  const KeywordFilterConfig = globalThis.GroupAlertKeywordFilterConfig;
   let activeCustomTerms = [];
   let activeNegativeTerms = [];
   let activeMatchMode = "any";
@@ -142,7 +142,7 @@
 
   const LOG_PREFIX = "[grpsignal Telegram Monitor]";
   const MATCH_PREFIX = "[grpsignal Telegram Monitor MATCH]";
-  const SETTINGS_KEY = "grpsignal_telegram_monitor_settings_v1";
+  const SETTINGS_KEY = "groupalert_telegram_monitor_settings_v1";
   const DEFAULT_SETTINGS = { show_photos: false };
   const PAGE_INSTANCE_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   let activationId = null;
@@ -279,7 +279,7 @@
   }
 
   function getStorageKey(hash = getCurrentHash()) {
-    return `grpsignal_telegram_monitor_seen_${hash}`;
+    return `groupalert_telegram_monitor_seen_${hash}`;
   }
 
   function loadSeen(key = storageKey) {
@@ -392,7 +392,7 @@
     });
 
     return {
-      type: "grpsignal_telegram_monitor_monitor",
+      type: "groupalert_telegram_monitor_monitor",
       event_type: eventType,
       monitor_version: MONITOR_VERSION,
       activation_id: activationId,
@@ -526,7 +526,7 @@
     if (!currentHash) return;
 
     const response = await sendRuntimeMessage({
-      type: "grpsignal_telegram_monitor_boot",
+      type: "groupalert_telegram_monitor_boot",
       monitor_version: MONITOR_VERSION,
       page_instance_id: PAGE_INSTANCE_ID,
       current_hash: currentHash,
@@ -553,7 +553,7 @@
   function reportMatch(match) {
     const keywordConfig = activeKeywordConfigSnapshot();
     return sendRuntimeMessage({
-      type: "grpsignal_telegram_monitor_match",
+      type: "groupalert_telegram_monitor_match",
       monitor_version: MONITOR_VERSION,
       page_instance_id: PAGE_INSTANCE_ID,
       keyword: keywordConfig.keyword,
@@ -574,7 +574,7 @@
   function reportRawMessage(rawMessage) {
     const keywordConfig = activeKeywordConfigSnapshot();
     return sendRuntimeMessage({
-      type: "grpsignal_telegram_monitor_raw_message",
+      type: "groupalert_telegram_monitor_raw_message",
       monitor_version: MONITOR_VERSION,
       page_instance_id: PAGE_INSTANCE_ID,
       keyword: keywordConfig.keyword,
@@ -2382,27 +2382,27 @@
     };
   }
 
-  window.__GRPSIGNAL_TELEGRAM_MONITOR_CONTENT_SCRIPT__.deactivate = deactivateMonitor;
+  window.__GROUPALERT_TELEGRAM_MONITOR_CONTENT_SCRIPT__.deactivate = deactivateMonitor;
 
   function watchActivationMessages() {
     try {
       chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
-        if (message?.type === "grpsignal_telegram_monitor_deactivate") {
+        if (message?.type === "groupalert_telegram_monitor_deactivate") {
           sendResponse({ ok: true, snapshot: deactivateMonitor("manual-deactivate") });
           return true;
         }
 
-        if (message?.type === "grpsignal_telegram_monitor_set_lookback") {
+        if (message?.type === "groupalert_telegram_monitor_set_lookback") {
           sendResponse({ ok: true, snapshot: updateLookback(message) });
           return true;
         }
 
-        if (message?.type === "grpsignal_telegram_monitor_snapshot") {
+        if (message?.type === "groupalert_telegram_monitor_snapshot") {
           sendResponse({ ok: true, snapshot: getMonitorSnapshot("snapshot") });
           return true;
         }
 
-        if (message?.type !== "grpsignal_telegram_monitor_activate") return false;
+        if (message?.type !== "groupalert_telegram_monitor_activate") return false;
 
         if (!isTelegramKPath()) {
           sendResponse({

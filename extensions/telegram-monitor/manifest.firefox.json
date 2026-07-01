@@ -11,7 +11,7 @@
   },
   "name": "__MSG_extensionName__",
   "short_name": "__MSG_extensionShortName__",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "default_locale": "en",
   "description": "__MSG_extensionDescription__",
   "icons": {
@@ -42,7 +42,7 @@
   ],
   "host_permissions": [
     "https://web.telegram.org/*",
-    "https://example-project-ref.functions.supabase.co/*",
+    "https://ycqlbpapfzdynjlcwuye.functions.supabase.co/*",
     "http://127.0.0.1:17872/*",
     "http://127.0.0.1:17873/*",
     "http://127.0.0.1:17874/*",

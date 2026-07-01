@@ -1660,7 +1660,7 @@
     }
   }
 
-  globalThis.GrpSignalI18n = {
+  globalThis.GroupSignalI18n = {
     languages: LANGUAGES,
     normalize,
     t,
