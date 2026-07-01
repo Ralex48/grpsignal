@@ -1,17 +1,15 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.108.1";
+import { alertMessage, safeHttpUrl, telegramSafeText, trimText } from "../_shared/signal_relay_format.ts";
 
 type JsonObject = Record<string, unknown>;
-type SupabaseClient = ReturnType<typeof createClient>;
+type SupabaseClient = ReturnType<typeof createClient<any, "public", any>>;
 
 const MAX_JSON_BODY_BYTES = 128 * 1024;
 const MAX_SESSION_BODY_BYTES = 4096;
 const TELEGRAM_MESSAGE_LIMIT = 4096;
-const TELEGRAM_SAFE_MESSAGE_LIMIT = 3900;
 const PAIRING_TTL_MS = 10 * 60 * 1000;
 const SESSION_RATE_LIMIT_PER_HOUR = 60;
 const ALERT_RATE_LIMIT_PER_MINUTE = 120;
-const DISPLAY_TIME_ZONE = Deno.env.get("SIGNAL_RELAY_DISPLAY_TIME_ZONE") ??
-  "Asia/Tbilisi";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return corsPreflight(req);
@@ -34,6 +32,7 @@ async function handleSignalRelayRequest(req: Request) {
     if (req.method === "POST" && path === "/telegram/pairing") return createPairing(req, supabase);
     if (req.method === "GET" && path === "/telegram/connection") return telegramConnection(req, supabase, url);
     if (req.method === "POST" && path === "/telegram/webhook") return telegramWebhook(req, supabase);
+    if (req.method === "POST" && path === "/v1/alert") return enqueueAlert(req, supabase);
     if (req.method === "POST" && path === "/alert") return sendAlert(req, supabase);
 
     return json({ ok: false, error: "not_found" }, 404);
@@ -51,13 +50,13 @@ function isAllowedExtensionOrigin(origin: string | null) {
   return Boolean(origin?.startsWith("chrome-extension://") || origin?.startsWith("moz-extension://"));
 }
 
-function corsHeaders(req: Request) {
+function corsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin");
   if (!isAllowedExtensionOrigin(origin)) return {};
   return {
     "access-control-allow-origin": origin || "",
     "access-control-allow-methods": "GET, POST, OPTIONS",
-    "access-control-allow-headers": "authorization, content-type, x-grpsignal-install-id",
+    "access-control-allow-headers": "authorization, content-type, x-groupalert-install-id, x-grpsignal-install-id",
     "access-control-max-age": "86400",
     "vary": "Origin",
   };
@@ -110,23 +109,28 @@ function adminClient() {
 function secretPepper() {
   const value = Deno.env.get("SIGNAL_RELAY_INSTALL_SECRET_PEPPER") ??
     Deno.env.get("SIGNAL_RELAY_SECRET_PEPPER") ??
+    Deno.env.get("GROUPALERT_RELAY_SECRET_PEPPER") ??
     "";
   if (!value) throw new Error("signal_relay_secret_pepper_missing");
   return value;
 }
 
 function botUsername() {
-  return String(Deno.env.get("SIGNAL_BOT_USERNAME") ?? "")
+  return String(Deno.env.get("SIGNAL_BOT_USERNAME") ?? Deno.env.get("GROUPALERT_BOT_USERNAME") ?? "")
     .trim()
     .replace(/^@/, "");
 }
 
 function botToken() {
-  return String(Deno.env.get("SIGNAL_BOT_TOKEN") ?? "").trim();
+  return String(Deno.env.get("SIGNAL_BOT_TOKEN") ?? Deno.env.get("GROUPALERT_BOT_TOKEN") ?? "").trim();
 }
 
 function webhookSecret() {
-  return String(Deno.env.get("SIGNAL_BOT_WEBHOOK_SECRET") ?? "").trim();
+  return String(Deno.env.get("SIGNAL_BOT_WEBHOOK_SECRET") ?? Deno.env.get("GROUPALERT_TELEGRAM_WEBHOOK_SECRET") ?? "").trim();
+}
+
+function signalRelayQueueEnabled() {
+  return Deno.env.get("SIGNAL_RELAY_QUEUE_ENABLED") === "true";
 }
 
 async function readJson(req: Request): Promise<JsonObject> {
@@ -148,25 +152,6 @@ function isRecord(value: unknown): value is JsonObject {
 
 function textValue(value: unknown) {
   return String(value ?? "").trim();
-}
-
-function stripLoneSurrogates(value: unknown) {
-  const text = textValue(value);
-  let output = "";
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index);
-    if (code >= 0xd800 && code <= 0xdbff) {
-      const next = text.charCodeAt(index + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        output += text[index] + text[index + 1];
-        index += 1;
-      }
-      continue;
-    }
-    if (code >= 0xdc00 && code <= 0xdfff) continue;
-    output += text[index];
-  }
-  return output;
 }
 
 function clientIp(req: Request) {
@@ -212,7 +197,8 @@ function bearerToken(req: Request, body: JsonObject = {}) {
 
 function installIdFromRequest(req: Request, body: JsonObject = {}, url: URL | null = null) {
   return textValue(
-    req.headers.get("x-grpsignal-install-id") ||
+    req.headers.get("x-groupalert-install-id") ||
+      req.headers.get("x-grpsignal-install-id") ||
       body.install_id ||
       url?.searchParams.get("install_id"),
   );
@@ -415,65 +401,13 @@ async function telegramWebhook(req: Request, supabase: SupabaseClient) {
     .update({ used_at: nowIso, telegram_chat_id_tail: chatId.slice(-4) })
     .eq("code_hash", codeHash);
 
-  sendTelegramMessage(chatId, "grpsignal Signal Bot connected.").catch(() => null);
+  sendTelegramMessage(chatId, "GroupSignal Signal Bot connected.").catch(() => null);
 
   return json({
     ok: true,
     handled: true,
     telegram: connectionPayload(connection),
   });
-}
-
-function safeHttpUrl(value: unknown) {
-  const url = textValue(value);
-  return /^https?:\/\//i.test(url) ? url : "";
-}
-
-function trimText(value: unknown, maxLength = 1200) {
-  const text = stripLoneSurrogates(value).replace(/\s+/g, " ");
-  const chars = Array.from(text);
-  if (chars.length <= maxLength) return text;
-  return `${chars.slice(0, Math.max(0, maxLength - 3)).join("").trim()}...`;
-}
-
-function telegramSafeText(value: unknown) {
-  const text = stripLoneSurrogates(value);
-  const chars = Array.from(text);
-  if (chars.length <= TELEGRAM_SAFE_MESSAGE_LIMIT) return text;
-  return `${chars.slice(0, TELEGRAM_SAFE_MESSAGE_LIMIT - 3).join("").trim()}...`;
-}
-
-function formatLocalTime(value: unknown) {
-  const date = new Date(textValue(value) || Date.now());
-  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
-  try {
-    return new Intl.DateTimeFormat("en-GB", {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: DISPLAY_TIME_ZONE,
-    }).format(safeDate);
-  } catch {
-    return safeDate.toISOString();
-  }
-}
-
-function alertMessage(alert: JsonObject) {
-  const match = isRecord(alert.match) ? alert.match : {};
-  const payload = isRecord(match.payload) ? match.payload : {};
-  const messageLink = safeHttpUrl(payload.public_message_link) || safeHttpUrl(payload.message_link);
-  const ownerLink = safeHttpUrl(payload.owner_public_link) || safeHttpUrl(payload.owner_link);
-  const lines = [
-    "grpsignal",
-    trimText(match.group_title || match.monitor_hash || "Telegram", 120),
-    `Keyword: ${trimText(match.matched_keyword || "keyword", 80)}`,
-    "",
-    trimText(match.text || "(no text preview)"),
-    "",
-  ];
-  if (messageLink) lines.push(`Open message: ${messageLink}`);
-  if (ownerLink) lines.push(`Open profile: ${ownerLink}`);
-  lines.push(`Detected: ${formatLocalTime(match.observed_at || alert.created_at)}`);
-  return telegramSafeText(lines.join("\n"));
 }
 
 async function sendTelegramMessage(chatId: string, text: string) {
@@ -501,6 +435,139 @@ function errorCode(error: unknown) {
   return errorMessage(error, "telegram_delivery_failed")
     .replace(/[^A-Za-z0-9_:-]/g, "_")
     .slice(0, 120);
+}
+
+function queuePayloadText(value: unknown, maxLength: number) {
+  const text = trimText(value, maxLength);
+  return text || null;
+}
+
+function queuePayloadUrl(value: unknown) {
+  return safeHttpUrl(value) || null;
+}
+
+function boundedQueuePayload(alert: JsonObject) {
+  const match = isRecord(alert.match) ? alert.match : {};
+  const payload = isRecord(match.payload) ? match.payload : {};
+  return {
+    alert_id: queuePayloadText(alert.alert_id, 200),
+    channel: queuePayloadText(alert.channel || "telegram_relay", 80),
+    created_at: textValue(alert.created_at) || new Date().toISOString(),
+    match: {
+      group_title: queuePayloadText(match.group_title || match.monitor_hash || "Telegram", 120),
+      monitor_hash: queuePayloadText(match.monitor_hash, 120),
+      matched_keyword: queuePayloadText(match.matched_keyword || match.keyword || "keyword", 80),
+      text: queuePayloadText(match.text, 500),
+      observed_at: textValue(match.observed_at) || null,
+      payload: {
+        public_message_link: queuePayloadUrl(payload.public_message_link),
+        message_link: queuePayloadUrl(payload.message_link),
+        message_link_status: queuePayloadText(payload.message_link_status, 80),
+        owner_public_link: queuePayloadUrl(payload.owner_public_link),
+        owner_link: queuePayloadUrl(payload.owner_link),
+        owner_link_status: queuePayloadText(payload.owner_link_status, 80),
+      },
+    },
+  };
+}
+
+async function findDeliveryTask(supabase: SupabaseClient, installId: string, dedupeKeyHash: string) {
+  const { data, error } = await supabase
+    .from("signal_bot_delivery_tasks")
+    .select("*")
+    .eq("install_id", installId)
+    .eq("dedupe_key_hash", dedupeKeyHash)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as JsonObject | null) || null;
+}
+
+async function reserveDeliveryTask(supabase: SupabaseClient, task: JsonObject) {
+  const { data, error } = await supabase
+    .from("signal_bot_delivery_tasks")
+    .insert(task)
+    .select("*")
+    .single();
+  if (!error && data) return { duplicate: false, task: data as JsonObject };
+
+  const existing = await findDeliveryTask(supabase, textValue(task.install_id), textValue(task.dedupe_key_hash));
+  if (existing) return { duplicate: true, task: existing };
+  throw error || new Error("delivery_task_enqueue_failed");
+}
+
+function queuedTaskPayload(row: JsonObject) {
+  return {
+    id: row.id || null,
+    status: row.status || null,
+    target_type: row.target_type || null,
+    target_id: row.target_id || null,
+    dedupe_key_hash: row.dedupe_key_hash || null,
+    next_attempt_at: row.next_attempt_at || null,
+    created_at: row.created_at || null,
+  };
+}
+
+async function enqueueAlert(req: Request, supabase: SupabaseClient) {
+  if (!signalRelayQueueEnabled()) return json({ ok: false, error: "not_found" }, 404);
+
+  const alert = await readJson(req);
+  if (!alert.dedupe_key || !alert.alert_id || !isRecord(alert.match)) {
+    return json({ ok: false, error: "invalid_alert_payload" }, 400);
+  }
+  const auth = await authenticateInstall(req, supabase, alert);
+  if (!auth.ok) return json({ ok: false, error: auth.error }, 401);
+
+  const { data: connection, error: connectionError } = await supabase
+    .from("signal_bot_connections")
+    .select("install_id")
+    .eq("install_id", auth.install.install_id)
+    .eq("status", "connected")
+    .maybeSingle();
+  if (connectionError) throw connectionError;
+  if (!connection) return json({ ok: false, error: "telegram_not_connected" }, 409);
+
+  const installId = textValue(auth.install.install_id);
+  const dedupeKeyHash = await secretHash(textValue(alert.dedupe_key));
+  const existing = await findDeliveryTask(supabase, installId, dedupeKeyHash);
+  if (existing) {
+    return json({
+      ok: true,
+      accepted: true,
+      queued: true,
+      duplicate: true,
+      task: queuedTaskPayload(existing),
+    }, 202);
+  }
+
+  const minuteAgo = new Date(Date.now() - 60 * 1000).toISOString();
+  const { count, error: countError } = await supabase
+    .from("signal_bot_delivery_tasks")
+    .select("id", { count: "exact", head: true })
+    .eq("install_id", installId)
+    .gte("created_at", minuteAgo);
+  if (countError) throw countError;
+  if ((count || 0) >= ALERT_RATE_LIMIT_PER_MINUTE) {
+    return json({ ok: false, error: "rate_limited" }, 429);
+  }
+
+  const nowIso = new Date().toISOString();
+  const reservation = await reserveDeliveryTask(supabase, {
+    install_id: installId,
+    dedupe_key_hash: dedupeKeyHash,
+    target_type: "telegram_bot",
+    target_id: installId,
+    payload_json: boundedQueuePayload(alert),
+    status: "queued",
+    next_attempt_at: nowIso,
+  });
+
+  return json({
+    ok: true,
+    accepted: true,
+    queued: true,
+    duplicate: reservation.duplicate,
+    task: queuedTaskPayload(reservation.task),
+  }, 202);
 }
 
 async function sendAlert(req: Request, supabase: SupabaseClient) {

@@ -4,15 +4,20 @@ Supabase is the source of truth for access. PayPal is the production payment sou
 
 ## Schema
 
-The deployable migration is:
+The deployable migrations are:
 
 ```text
 supabase/migrations/20260615000000_payments_licensing.sql
-supabase/migrations/20260624000000_ai_credits.sql
+supabase/migrations/20260616000000_grant_license_api_access.sql
+supabase/migrations/20260616010000_paypal_first_payment_orders.sql
+supabase/migrations/20260624130000_signal_bot_relay.sql
+supabase/migrations/20260624170000_free_pilot_expiry.sql
 supabase/migrations/20260626090000_activation_tickets.sql
+supabase/migrations/20260630114959_signal_bot_delivery_tasks.sql
+supabase/migrations/20260630125134_signal_bot_worker_contract.sql
 ```
 
-It mirrors `supabase/schema.sql` and is intentionally idempotent so it can be applied to an existing project.
+The payment, activation, and Signal Bot relay tables mirror `supabase/schema.sql` where applicable. The Signal Bot relay migrations are deployable migration files that keep live relay data service-role-only while the branded queue migration is introduced safely.
 
 Push it with either the linked project or a direct database URL:
 
@@ -20,7 +25,7 @@ Push it with either the linked project or a direct database URL:
 supabase db push --linked
 
 # or
-supabase db push --db-url "$SUPABASE_DB_URL" --include-all
+supabase db push --db-url "$SUPABASE_DB_URL"
 ```
 
 ## Required Secrets
@@ -41,13 +46,6 @@ PAYPAL_MONTHLY_PLAN_ID=...
 PAYPAL_ANNUAL_PLAN_ID=...
 FOUNDING_LIFETIME_SOLD_OFFSET=7
 
-MANAGED_AI_CREDITS_ENABLED=false
-MANAGED_AI_STARTER_CREDITS=10
-MANAGED_AI_TRIAL_CREDITS=20
-AI_CREDIT_ORDER_EXPIRES_MINUTES=180
-AI_CREDIT_ORDER_REF_SECRET=<high-entropy-secret>
-PAYPAL_AI_CREDIT_WEBHOOK_ID=...
-
 ENTITLEMENT_SIGNING_PRIVATE_JWK='{"kty":"EC","crv":"P-256",...}'
 ENTITLEMENT_SIGNING_KEY_ID=grpsignal-entitlement-v1
 ```
@@ -56,8 +54,8 @@ Optional future Stripe secrets, only when Stripe is legally ready and enabled:
 
 ```sh
 PAYMENT_PROVIDERS=paypal,stripe
-STRIPE_SECRET_KEY=<stripe-secret-key>
-STRIPE_WEBHOOK_SECRET=<stripe-webhook-secret>
+STRIPE_SECRET_KEY=sk_live_...
+STRIPE_WEBHOOK_SECRET=whsec_...
 STRIPE_MONTHLY_PRICE_ID=price_...
 STRIPE_ANNUAL_PRICE_ID=price_...
 STRIPE_LIFETIME_PRICE_ID=price_...
@@ -96,7 +94,6 @@ supabase secrets set --project-ref <project-ref> --env-file supabase/.env.supaba
 
 ```text
 https://<project>.functions.supabase.co/paypal-webhook
-https://<project>.functions.supabase.co/paypal-ai-credit-webhook
 ```
 
 Keep the Stripe webhook function deployed only for future readiness; do not configure it as a production entitlement source while Stripe is disabled.
@@ -109,8 +106,7 @@ Deploy the public account/payment functions:
 supabase functions deploy --project-ref <project-ref> --use-api \
   create-checkout capture-paypal-order create-portal stripe-webhook paypal-webhook \
   activate-license license-status revoke-device rotate-license-key founding-status create-pilot-license \
-  create-activation-ticket redeem-activation-ticket ai-credit-products ai-credit-status \
-  create-ai-credit-checkout capture-ai-credit-order paypal-ai-credit-webhook
+  create-activation-ticket redeem-activation-ticket
 ```
 
 Use `--use-api` when Docker is not running locally.
@@ -119,40 +115,75 @@ Webhook and Helper license functions must keep JWT verification disabled in the 
 
 ```sh
 supabase functions deploy --project-ref <project-ref> --use-api --no-verify-jwt \
-  stripe-webhook paypal-webhook paypal-ai-credit-webhook activate-license license-status redeem-activation-ticket \
-  ai-credit-products ai-credit-status create-ai-credit-checkout capture-ai-credit-order
+  stripe-webhook paypal-webhook activate-license license-status redeem-activation-ticket
 ```
 
-## AI Review Credit Infrastructure
+## Signal Bot Relay Schema
 
-The first managed AI milestone is intentionally dormant:
+The relay schema is split into two migrations:
 
 ```text
-MANAGED_AI_CREDITS_ENABLED=false
+supabase/migrations/20260624130000_signal_bot_relay.sql
+supabase/migrations/20260630114959_signal_bot_delivery_tasks.sql
+supabase/migrations/20260630125134_signal_bot_worker_contract.sql
 ```
 
-The AI credit products migration seeds `ai_reviews_small`, `ai_reviews_medium`, and `ai_reviews_large` with `active=false`. Keep products inactive until you are ready to sell packs. When enabled later, the app and website must fetch active/effective products from `ai-credit-products`; clients send only `sku` to checkout and never send trusted prices or credit counts.
+`20260624130000_signal_bot_relay.sql` supports the current direct `/signal-relay/alert` path. `20260630114959_signal_bot_delivery_tasks.sql` adds the service-role-only delivery queue. `20260630125134_signal_bot_worker_contract.sql` finalizes the dark worker contract by adding `max_attempts`, `dead_letter_reason`, the `telegram_bot` target type, and a corrected `claim_signal_bot_delivery_tasks(worker_id, batch_size, lease_seconds)` lease-only RPC.
 
-For v1, AI credit pack edits can be made directly in the Supabase dashboard. Later, add an internal protected admin page at `/admin/ai-credits` for creating, editing, and deactivating packs; changing `credits`, `price_cents`, active/effective dates, featured/badge/sort order, and `max_purchases_per_user`; and viewing recent PayPal order snapshots plus product audit history. Normal users must never write product/pricing tables. Product edits are service-role/admin-only and every insert, update, or delete writes `ai_credit_product_audit`.
+The versioned `/v1/alert` enqueue path is dark by default. It is enabled only
+when `SIGNAL_RELAY_QUEUE_ENABLED=true`; otherwise it returns `404 not_found`.
+The current `/signal-relay/alert` path remains synchronous and compatible until
+traffic is moved intentionally.
 
-Do not expose provider/model cost or provider configuration in user-facing AI credit screens. Users only see AI Review packs. Existing PayPal orders always reconcile from the stored `ai_credit_orders` snapshot, not the current product table.
+The queue contract supports at-least-once internal processing with idempotency-based duplicate suppression; it does not claim exactly-once delivery. Queue dedupe stores only `dedupe_key_hash`; raw dedupe keys are not stored. Queue payloads should contain only the bounded alert payload needed for Telegram delivery, not unmatched/raw Telegram history.
 
-AI credit status can be resolved two ways:
+The manual `signal-relay-worker` Edge Function is dark by default and is not scheduled by cron. It returns `404 not_found` unless `SIGNAL_BOT_WORKER_ENABLED` is enabled. It defaults to dry-run unless `SIGNAL_BOT_WORKER_DRY_RUN` is explicitly disabled. Dry-run claims a small batch, calls no Telegram API, releases only `locked_by`/`locked_until`, and does not consume `attempt_count`, `max_attempts`, `status`, or `next_attempt_at`. Real-send mode additionally requires `SIGNAL_BOT_TOKEN` or the legacy-compatible bot token env name and verifies `getMe` before claiming tasks.
 
-- Helper calls may send `X-Grpsignal-Activation`.
-- Website/account calls may use the Supabase user session and optionally a `licenseId`.
+Worker configuration names are:
 
-If a website user has multiple active licenses, the request must include `licenseId`. If there is no active license, AI credit purchase is blocked.
+```text
+SIGNAL_BOT_WORKER_ENABLED
+SIGNAL_BOT_WORKER_DRY_RUN
+SIGNAL_BOT_WORKER_SECRET
+SIGNAL_BOT_TOKEN
+GRPSIGNAL_SUPABASE_SERVICE_ROLE_KEY
+SUPABASE_URL
+```
 
-Starter/trial grants are idempotent and license-state gated:
+Deploy the relay functions separately from billing/account functions:
 
-- `free_sandbox` -> `starter:<license_id>:v1` for `MANAGED_AI_STARTER_CREDITS` credits.
-- `trial_limited` -> `trial:<license_id>:v1` for `MANAGED_AI_TRIAL_CREDITS` credits.
-- Paid, lifetime, and founding licenses receive no recurring AI credits unless explicitly configured later.
+```sh
+supabase functions deploy --project-ref <project-ref> --use-api --no-verify-jwt \
+  signal-relay signal-relay-worker
+```
 
-PayPal AI credit checkout is a create order -> user approval -> server capture -> webhook confirmation flow. Credits are granted only after a verified completed capture, through the ledger idempotency key `purchase:<paypal_capture_id>`. The authenticated capture endpoint and the webhook use the same idempotent grant path, so whichever sees the completed capture second no-ops.
+Run the static relay checks with:
 
-Client success/return pages never grant credits. PayPal approval-only events never grant credits. Webhooks grant from the stored `ai_credit_orders` snapshot, not the current product table.
+```sh
+node supabase/tools/signal-relay-queue-selftest.mjs
+node supabase/tools/signal-relay-function-selftest.mjs
+node supabase/tools/signal-relay-worker-selftest.mjs
+deno run --allow-env supabase/tools/signal-relay-formatter-snapshot.ts
+```
+
+Before enabling `/v1/alert` or adding delivery workers, use the relay load model in
+`../../docs/relay-load-model.md` as the capacity and scaling contract.
+
+## Future AI Review Credit Infrastructure
+
+AI Review credits are planned for later evaluation and may never ship. They are not part of the current deployable Supabase migration path.
+
+The parked migration is:
+
+```text
+supabase/planned-migrations/20260624000000_ai_credits.sql
+```
+
+Do not move that file back into `supabase/migrations`, deploy AI credit functions, configure `paypal-ai-credit-webhook`, or set AI credit secrets unless AI Review credits become an accepted product milestone.
+
+If this work is revived later, the parked migration seeds `ai_reviews_small`, `ai_reviews_medium`, and `ai_reviews_large` with `active=false`. Keep products inactive until you are ready to sell packs. When enabled later, the app and website must fetch active/effective products from `ai-credit-products`; clients send only `sku` to checkout and never send trusted prices or credit counts.
+
+Future AI credit env var names may be documented when that milestone is restarted. Do not commit real provider secrets.
 
 ## Access Rules
 
@@ -174,9 +205,6 @@ Client success/return pages never grant credits. PayPal approval-only events nev
   - Optional starting counter -> `FOUNDING_LIFETIME_SOLD_OFFSET`.
 - PayPal webhook endpoint: `https://<project>.functions.supabase.co/paypal-webhook`.
   - Subscribe to subscription sale, refund, reverse, failed-payment, canceled, suspended, and capture events.
-- PayPal AI credit webhook endpoint: `https://<project>.functions.supabase.co/paypal-ai-credit-webhook`.
-  - Subscribe to checkout approval, capture completed, capture refunded/reversed/denied, and dispute events.
-  - Keep `MANAGED_AI_CREDITS_ENABLED=false` and seeded products inactive until purchase packs are intentionally enabled.
 - Website env:
   - `NEXT_PUBLIC_SUPABASE_URL`.
   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
@@ -199,6 +227,3 @@ Client success/return pages never grant credits. PayPal approval-only events nev
 8. Confirm Helper stores `signedEntitlement`, `offlineUntil`, and `refreshAfter`.
 9. Confirm the Telegram extension reports license status from Helper, not anonymous trial state.
 10. Repeat cancel, suspended, failed-payment, refund/reversal, rotate key, and revoke device flows.
-11. Confirm `ai-credit-products` returns no packs while disabled/inactive.
-12. Confirm `ai-credit-status` creates an account and grants starter/trial credits only once for eligible license states.
-13. In sandbox, activate one AI credit product manually, create an AI credit order by `sku`, approve it, and confirm only completed capture/webhook grants credits.

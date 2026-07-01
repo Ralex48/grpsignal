@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = resolve(import.meta.dirname, "..");
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 function read(path) {
   return readFileSync(resolve(root, path), "utf8");
@@ -19,7 +20,7 @@ function assertMatch(name, text, pattern) {
   if (!pattern.test(text)) throw new Error(`${name}: missing pattern ${pattern}`);
 }
 
-const migration = read("migrations/20260624000000_ai_credits.sql");
+const migration = read("planned-migrations/20260624000000_ai_credits.sql");
 const schema = read("schema.sql");
 const shared = read("functions/_shared/ai_credits.ts");
 const products = read("functions/ai-credit-products/index.ts");
