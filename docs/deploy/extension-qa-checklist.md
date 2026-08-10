@@ -4,12 +4,13 @@
 
 - Confirm Chrome ZIP exists at `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.7.zip`.
 - Confirm Edge ZIP exists at `dist/edge-add-ons/grpsignal-telegram-monitor-0.0.7.zip`.
+- Confirm Firefox ZIP exists at `dist/firefox-add-ons/grpsignal-telegram-monitor-0.0.7.zip`.
 - Confirm Chrome unpacked folder exists at `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.7`.
-- Confirm Firefox readiness ZIP exists only if Firefox is being reviewed.
 - Open the packaged ZIP and verify `manifest.json` is at the archive root.
 - Verify no `.DS_Store`, `node_modules`, `tools`, `reports`, local config, or secret files are present.
 - For Chrome upload, use `dist/chrome-web-store/grpsignal-telegram-monitor-0.0.7.zip`.
 - For Edge upload, use `dist/edge-add-ons/grpsignal-telegram-monitor-0.0.7.zip`.
+- For Firefox upload, use `dist/firefox-add-ons/grpsignal-telegram-monitor-0.0.7.zip`.
 
 ## Chrome Load Unpacked
 
@@ -162,9 +163,11 @@ rm -f /tmp/grpsignal-port-17872.pid /tmp/grpsignal-port-17872.log
 - Confirm `https://grpsignal.com/download/` is live.
 - Do not submit a public Chrome Web Store listing until all three pages are live.
 
-## Firefox Readiness
+## Firefox Add-ons
 
-- Use the Firefox ZIP only for readiness unless explicitly approved.
+- Confirm the public listing opens at `https://addons.mozilla.org/firefox/addon/grpsignal-telegram-monitor/`.
+- Submit each new Firefox ZIP to AMO review before rollout; the listing being live does not bypass version review.
 - Confirm Firefox manifest uses background scripts and includes Gecko settings.
-- Load in Firefox temporary add-on flow if needed.
+- Run the Firefox package preflight and `web-ext lint` before upload.
+- Load the package in Firefox's temporary add-on flow for the smoke test.
 - Confirm popup opens and basic Telegram monitoring starts.

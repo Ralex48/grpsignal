@@ -14,7 +14,7 @@ Use this as the last manual gate before a public Chrome Web Store upload or cust
 ## Extension
 
 - Chrome package is available for private/local beta or Web Store upload.
-- Firefox remains a readiness artifact unless explicitly approved.
+- The Firefox Add-ons listing is live; confirm the submitted version has completed AMO review before rollout.
 - Recommended public launch version is reviewed; use `0.1.0` for paid/customer-facing launch if approved.
 - Extension installs or loads unpacked without manifest errors.
 - Helper pairing works through the popup.

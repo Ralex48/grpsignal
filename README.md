@@ -4,6 +4,10 @@ grpsignal helps people monitor noisy local Telegram groups without sitting in ch
 
 The project combines a browser extension, a local desktop companion app, a Cloudflare-hosted website, and a Supabase-backed account and entitlement system. The extension watches user-selected Telegram Web groups locally and can optionally deliver matched alerts through Signal Bot. Extension monitoring is free and local; Workspace Helper access gates Helper-backed reports, sync, AI review configuration, signed device activation, and desktop workspace features.
 
+## Install
+
+The grpsignal Telegram Monitor extension is available from the [Chrome Web Store](https://chromewebstore.google.com/detail/grpsignal-telegram-monito/hjnlbimfpmjohdgajnlmimkhkgplddoj), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/gklifdbflojnpbkfffdeihbdomibeebl), and [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/grpsignal-telegram-monitor/). The localized store links and setup guide are available at [grpsignal.com/download](https://grpsignal.com/download/).
+
 ## Problem
 
 Local community groups are useful, but they are noisy. People often need to catch only a few types of posts, such as apartment listings, local jobs, services, cars, or urgent requests, while ignoring repeated chatter, old messages, unrelated prices, and duplicate alerts.
@@ -56,7 +60,7 @@ flowchart LR
 - `website/supabase/` - Supabase migrations and Edge Functions for license status, license activation, activation tickets, PayPal access, Signal Bot relay, the dark relay queue worker, and device revocation.
 - `extensions/telegram-monitor/` - Browser extension that monitors selected Telegram Web groups locally, optionally sends matched alerts through Signal Bot, and optionally syncs status/match data to the local Helper.
 - `apps/workspace-helper/` - Tauri desktop app that stores local workspace settings, reports, signed entitlements, Helper pairing state, and optional AI review configuration.
-- `tools/` - Packaging helpers for Chrome Web Store, Edge Add-ons, and Firefox readiness builds.
+- `tools/` - Packaging helpers for Chrome Web Store, Edge Add-ons, and Firefox Add-ons builds.
 - `.github/workflows/` - Windows MSIX packaging workflow for the Workspace Helper and Microsoft Store submission path.
 - `docs/` - Release, deployment, billing, packaging, and activation-flow notes.
 
@@ -81,7 +85,7 @@ flowchart LR
 - Auth/account: Supabase Auth with Google OAuth and magic links.
 - Backend/entitlement: Supabase Postgres and Edge Functions.
 - Desktop app: Tauri 2, Rust, React, TypeScript, Vite.
-- Browser extension: Chrome Manifest V3, plain JavaScript, localized UI.
+- Browser extension: WebExtensions for Chromium and Firefox, plain JavaScript, localized UI.
 - Packaging: Chrome Web Store zip packaging, Tauri bundles, Windows MSIX workflow.
 - Payments/access: PayPal-backed monthly, annual, and lifetime access state, pilot entitlement, and signed device activation.
 
