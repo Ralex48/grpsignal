@@ -2,7 +2,7 @@
 
 grpsignal helps people monitor noisy local Telegram groups without sitting in chat all day. It turns selected Telegram Web groups into a focused local workflow: choose groups, define search and exclusion rules, review only relevant matches, keep reports on the device, and activate desktop access from the website in one click.
 
-The project combines a browser extension, a local desktop companion app, a Cloudflare-hosted website, and a Supabase-backed account and entitlement system. The extension watches user-selected Telegram Web groups locally and can optionally deliver matched alerts through Signal Bot. Extension monitoring is free and local; Workspace Helper access gates Helper-backed reports, sync, AI review configuration, signed device activation, and desktop workspace features.
+The project combines a browser extension, a local desktop companion app, a Cloudflare-hosted website, and a Supabase-backed account and entitlement system. The extension watches user-selected Telegram Web groups locally and can optionally deliver matched alerts through Signal Bot. Extension monitoring is local. Workspace Helper access gates Helper-backed reports, sync, AI review configuration, signed device activation, and desktop workspace features.
 
 ## Install
 
@@ -178,7 +178,7 @@ The Helper build intentionally fails if the entitlement public JWK is missing.
 - Tickets do not contain license keys or entitlement data.
 - Helper binds its local API to `127.0.0.1` and uses a pairing token.
 - Local installers, release artifacts, checksums, private reports, and secrets are ignored by git.
-- Public source commits use example Supabase project refs; production project
+- Public source commits use example Supabase project refs, production project
   refs are injected by deploy/build configuration instead of being committed.
 - Real service-role keys, bot tokens, PayPal secrets, webhook secrets, local Supabase temp state, private evidence, raw reports, and generated binaries must never be committed.
 
